@@ -1,0 +1,11 @@
+{
+  "build": {
+    "command": "npm run pages:build",
+    "cwd": "/",
+    "watch_dir": "/"
+  },
+  "preview": {
+    "command": "npm run dev",
+    "cwd": "/"
+  }
+}
