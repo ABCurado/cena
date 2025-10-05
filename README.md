@@ -8,6 +8,7 @@ A modern web application that generates videos using the Veo3 API and automatica
 - ☁️ **Cloud Storage**: Automatically save generated videos to Cloudflare R2
 - ⚡ **Edge Computing**: Deployed on Cloudflare's global edge network for lightning-fast performance
 - 🎨 **Modern UI**: Beautiful, responsive interface built with shadcn/ui components
+- 🔐 **User Authentication**: Secure user management with Clerk authentication
 - 🔒 **Secure**: Simple credential management with Cloudflare secrets
 
 ## Tech Stack
@@ -16,9 +17,20 @@ A modern web application that generates videos using the Veo3 API and automatica
 - **Language**: TypeScript
 - **Styling**: Tailwind CSS
 - **UI Components**: shadcn/ui
+- **Authentication**: Clerk
 - **APIs**: Veo3 (Video Generation), Cloudflare R2 (Storage)
-- **Deployment**: Cloudflare Workers
-- **Storage**: Cloudflare R2 (S3-compatible)
+- **Deployment**: Cloudflare Workers via @opennextjs/cloudflare
+- **Storage**: Cloudflare R2
+
+## 📚 Documentation
+
+- **[COMMANDS.md](./COMMANDS.md)** - Complete command reference guide
+  - NPM scripts explained
+  - Wrangler commands for R2, secrets, and deployment
+  - Development and deployment workflows
+  - Troubleshooting tips
+- **[AGENTS.md](./AGENTS.md)** - Architecture and LLM development guide
+- **[design-system.md](./design-system.md)** - UI/UX design system
 
 ## Getting Started
 
@@ -26,8 +38,9 @@ A modern web application that generates videos using the Veo3 API and automatica
 
 - Node.js 18+
 - npm or pnpm
-- Veo3 API access
-- Cloudflare account (for R2 storage and deployment)
+- Veo3 API key from [Google AI Studio](https://aistudio.google.com/apikey)
+- [Cloudflare account](https://dash.cloudflare.com/sign-up) (for R2 storage and deployment)
+- [Clerk account](https://clerk.com) (for authentication)
 
 ### Installation
 
@@ -42,29 +55,35 @@ A modern web application that generates videos using the Veo3 API and automatica
    npm install
    \`\`\`
 
-3. Set up Cloudflare R2:
+3. Set up Cloudflare R2 bucket:
    \`\`\`bash
-
-   # Follow the simple guide in R2_SETUP.md
-
-   # Takes only 5 minutes!
-
+   # Login to Cloudflare
+   npx wrangler login
+   
+   # Create R2 bucket
+   npx wrangler r2 bucket create cena-videos
    \`\`\`
 
-4. Create a \`.env.local\` file:
-   \`\`\`bash
-   cp .env.template .env.local
-   \`\`\`
+4. Set up Clerk authentication:
+   - Create a new application at [clerk.com/dashboard](https://clerk.com/dashboard)
+   - Get your publishable key and secret key
 
-5. Add your credentials to \`.env.local\`:
+5. Create a \`.env.local\` file for local development:
    \`\`\`env
-   VEO3_API_KEY=your_veo3_key
-   CF_R2_ACCOUNT_ID=your_account_id
-   CF_R2_ACCESS_KEY_ID=your_access_key
-   CF_R2_SECRET_ACCESS_KEY=your_secret_key
-   CF_R2_BUCKET_NAME=cena-videos
+   # Clerk Authentication
+   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
+   CLERK_SECRET_KEY=sk_test_...
+   
+   # Veo3 API
+   VEO3_API_KEY=your_veo3_api_key
    \`\`\`
-   📖 See [R2_SETUP.md](./R2_SETUP.md) for step-by-step instructions.
+
+6. Generate TypeScript types for Cloudflare bindings:
+   \`\`\`bash
+   npm run cf-typegen
+   \`\`\`
+
+**📖 For detailed command explanations, see [COMMANDS.md](./COMMANDS.md)**
 
 ### Development
 
@@ -75,102 +94,113 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 
+**📖 For detailed command explanations, see [COMMANDS.md](./COMMANDS.md)**
+
 ### Deployment
 
 Deploy to Cloudflare Workers:
+\`\`\`bash
+# Set production secrets
+npx wrangler secret put VEO3_API_KEY
+npx wrangler secret put CLERK_SECRET_KEY
+npx wrangler secret put NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
 
-1. Install Wrangler CLI:
-   \`\`\`bash
-   npm install -g wrangler
-   \`\`\`
+# Deploy
+npm run deploy
+\`\`\`
 
-2. Login to Cloudflare:
-   \`\`\`bash
-   wrangler login
-   \`\`\`
-
-3. Set environment secrets:
-   \`\`\`bash
-   wrangler secret put VEO3_API_KEY
-   wrangler secret put CF_R2_ACCESS_KEY_ID
-   wrangler secret put CF_R2_SECRET_ACCESS_KEY
-   \`\`\`
-
-4. Build and deploy:
-   \`\`\`bash
-   npm run deploy
-   \`\`\`
+Your app will be live at \`https://your-worker.workers.dev\` 🚀
 
 ## Project Structure
 
 \`\`\`
 cena/
-├── app/ # Next.js app directory
-│ ├── api/ # API routes
-│ │ └── generate-video/ # Video generation endpoint
-│ ├── globals.css # Global styles
-│ ├── layout.tsx # Root layout
-│ └── page.tsx # Home page
-├── components/ # React components
-│ └── ui/ # shadcn/ui components
-├── hooks/ # Custom React hooks
-├── lib/ # Utility functions
-│ ├── services/ # Service layer
-│ │ ├── veo3.ts # Veo3 API service
-│ │ └── r2.ts # Cloudflare R2 service
-│ └── utils.ts # Utility functions
-├── public/ # Static assets
-├── AGENTS.md # LLM context documentation
-├── design-system.md # Design system documentation
-├── R2_SETUP.md # R2 storage setup guide
-└── README.md # This file
+├── app/                    # Next.js app directory
+│   ├── api/               # API routes
+│   │   ├── generate-video/ # Video generation endpoint
+│   │   ├── user/          # User info endpoint
+│   │   └── video/[key]/   # Video serving endpoint
+│   ├── layout.tsx         # Root layout
+│   └── page.tsx           # Main page
+├── components/            # React components
+│   └── ui/               # shadcn/ui components
+├── lib/                   # Utility functions
+│   ├── services/         # External service integrations
+│   │   ├── veo3.ts      # Veo3 API client
+│   │   └── r2.ts        # R2 upload utilities
+│   └── utils.ts          # Helper functions
+├── public/                # Static assets
+├── AGENTS.md             # LLM development guide
+├── COMMANDS.md           # Command reference
+├── design-system.md      # UI design system
+├── middleware.ts         # Clerk middleware
+├── wrangler.jsonc        # Cloudflare Worker config
+├── open-next.config.ts   # OpenNext configuration
+└── package.json          # Dependencies and scripts
 \`\`\`
+
+## How It Works
+
+1. **User Input**: User enters a video prompt in the UI
+2. **Video Generation**: Request sent to Veo3 API via \`/api/generate-video\`
+3. **Polling**: Worker polls Veo3 API until video is ready (up to 10 minutes)
+4. **Download**: Worker downloads generated video from Google
+5. **Upload to R2**: Video automatically uploaded to Cloudflare R2 bucket
+6. **Serve Video**: Videos served through \`/api/video/[key]\` endpoint
+7. **Display**: Video player and download button shown in UI
 
 ## Environment Variables
 
-| Variable                    | Description                     | Required         |
-| --------------------------- | ------------------------------- | ---------------- |
-| \`VEO3_API_KEY\`            | API key for Veo3 service        | Yes              |
-| \`VEO3_API_ENDPOINT\`       | Veo3 API endpoint URL           | No (has default) |
-| \`CF_R2_ACCOUNT_ID\`        | Cloudflare account ID           | Yes              |
-| \`CF_R2_ACCESS_KEY_ID\`     | R2 access key ID                | Yes              |
-| \`CF_R2_SECRET_ACCESS_KEY\` | R2 secret access key            | Yes              |
-| \`CF_R2_BUCKET_NAME\`       | R2 bucket name                  | Yes              |
-| \`CF_R2_PUBLIC_DOMAIN\`     | Custom domain for R2 (optional) | No               |
+### Local Development (\`.env.local\`)
 
-## API Endpoints
-
-### POST /api/generate-video
-
-Generate a video using the Veo3 API and save it to Cloudflare R2.
-
-**Request Body:**
-\`\`\`json
-{
-"prompt": "A serene sunset over mountains",
-"duration": 5,
-"aspectRatio": "16:9"
-}
+\`\`\`env
+# Required for local dev
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
+CLERK_SECRET_KEY=sk_test_...
+VEO3_API_KEY=your_api_key
 \`\`\`
 
-**Response:**
-\`\`\`json
-{
-"success": true,
-"videoUrl": "https://drive.google.com/...",
-"fileId": "abc123",
-"fileName": "cena-1234567890.mp4"
-}
+### Production (Cloudflare Secrets)
+
+\`\`\`bash
+# Set these as Wrangler secrets
+npx wrangler secret put VEO3_API_KEY
+npx wrangler secret put CLERK_SECRET_KEY
+npx wrangler secret put NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
 \`\`\`
+
+### Bindings (Automatic)
+
+R2 bucket is accessed via Cloudflare bindings (configured in \`wrangler.jsonc\`):
+- **R2_BUCKET**: Automatic binding to \`cena-videos\` bucket
+- No environment variables needed for R2!
+
+## Available Scripts
+
+| Script | Description |
+|--------|-------------|
+| \`npm run dev\` | Start development server |
+| \`npm run build\` | Build for production |
+| \`npm run preview\` | Preview production build locally |
+| \`npm run deploy\` | Deploy to Cloudflare Workers |
+| \`npm run lint\` | Run ESLint |
+| \`npm run cf-typegen\` | Generate Cloudflare types |
+
+**📖 For detailed explanations, see [COMMANDS.md](./COMMANDS.md)**
 
 ## Contributing
 
-This project is designed to be LLM-friendly. See [AGENTS.md](./AGENTS.md) for guidance on how AI assistants should interact with this codebase.
+Contributions are welcome! Please read [AGENTS.md](./AGENTS.md) for development guidelines.
 
 ## License
 
 MIT
 
-## Support
+## Links
 
-For issues and questions, please open an issue on GitHub.
+- [Veo3 API Documentation](https://ai.google.dev/gemini-api/docs/video)
+- [Cloudflare R2 Documentation](https://developers.cloudflare.com/r2)
+- [OpenNext for Cloudflare](https://opennext.js.org/cloudflare)
+- [Next.js Documentation](https://nextjs.org/docs)
+- [Clerk Documentation](https://clerk.com/docs)
+- [shadcn/ui Components](https://ui.shadcn.com)

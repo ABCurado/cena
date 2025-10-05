@@ -1,9 +1,7 @@
 import { generateVideo } from "@/lib/services/veo3";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-
-// Configure for Edge Runtime (required for Cloudflare Workers)
-export const runtime = "edge";
 
 const requestSchema = z.object({
   prompt: z.string().min(1, "Prompt is required"),
@@ -19,21 +17,32 @@ export async function POST(request: NextRequest) {
 
     console.log("Generating video with prompt:", prompt);
 
-    // Generate video using Veo3 API
-    const { videoUrl } = await generateVideo({
+    // Access Cloudflare bindings
+    const { env } = getCloudflareContext();
+    const r2Bucket = env.R2_BUCKET;
+
+    if (!r2Bucket) {
+      console.error("R2_BUCKET binding not available");
+      throw new Error("R2 storage not configured");
+    }
+
+    // Generate video using Veo3 API and upload to R2
+    const result = await generateVideo({
       prompt,
       duration,
       aspectRatio,
+      r2Bucket,
     });
 
-    console.log("Video generated successfully:", videoUrl);
+    console.log("Video generated successfully:", result.r2Key || result.videoUrl);
 
-    // Return success response with video URL
+    // Return success response
     return NextResponse.json({
       success: true,
       data: {
-        videoUrl,
-        message: "Video generated successfully",
+        videoUrl: result.videoUrl,
+        r2Key: result.r2Key,
+        message: "Video generated and uploaded successfully",
       },
     });
   } catch (error) {

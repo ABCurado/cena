@@ -11,7 +11,8 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, UploadIcon, VideoIcon } from "lucide-react";
+import { SignedIn, SignedOut } from "@clerk/nextjs";
+import { Download, Loader2, UploadIcon, VideoIcon } from "lucide-react";
 import { useState } from "react";
 
 export default function Home() {
@@ -19,6 +20,7 @@ export default function Home() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [progress, setProgress] = useState(0);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [r2Key, setR2Key] = useState<string | null>(null);
   const { toast } = useToast();
 
   const handleGenerate = async () => {
@@ -34,6 +36,7 @@ export default function Home() {
     setIsGenerating(true);
     setProgress(0);
     setVideoUrl(null);
+    setR2Key(null);
 
     try {
       // Simulate progress while generating
@@ -53,12 +56,17 @@ export default function Home() {
       clearInterval(progressInterval);
 
       if (!response.ok) {
-        throw new Error("Failed to generate video");
+        const errorData = (await response.json()) as { error?: string };
+        throw new Error(errorData.error || "Failed to generate video");
       }
 
-      const data = await response.json();
+      const data = (await response.json()) as {
+        success: boolean;
+        data: { videoUrl: string; r2Key: string | null };
+      };
       setProgress(100);
-      setVideoUrl(data.videoUrl);
+      setVideoUrl(data.data.videoUrl);
+      setR2Key(data.data.r2Key);
 
       toast({
         title: "Success!",
@@ -73,6 +81,34 @@ export default function Home() {
       });
     } finally {
       setIsGenerating(false);
+    }
+  };
+
+  const handleDownload = async () => {
+    if (!videoUrl) return;
+
+    try {
+      const response = await fetch(videoUrl);
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `veo3-video-${Date.now()}.mp4`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+
+      toast({
+        title: "Download started",
+        description: "Your video is being downloaded",
+      });
+    } catch (error) {
+      toast({
+        title: "Download failed",
+        description: "Could not download the video",
+        variant: "destructive",
+      });
     }
   };
 
@@ -91,6 +127,13 @@ export default function Home() {
             <p className="text-xl text-muted-foreground">
               Generate stunning videos with AI and store them in Cloudflare R2
             </p>
+            <SignedOut>
+              <div className="mt-6 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                <p className="text-sm text-blue-700 dark:text-blue-300">
+                  Sign in to start generating videos and save your creations!
+                </p>
+              </div>
+            </SignedOut>
           </div>
 
           {/* Main Card */}
@@ -102,19 +145,39 @@ export default function Home() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              <div className="space-y-2">
-                <label htmlFor="prompt" className="text-sm font-medium">
-                  Video Prompt
-                </label>
-                <Textarea
-                  id="prompt"
-                  placeholder="E.g., A serene sunset over a mountain landscape with birds flying..."
-                  value={prompt}
-                  onChange={(e) => setPrompt(e.target.value)}
-                  className="min-h-[120px] resize-none"
-                  disabled={isGenerating}
-                />
-              </div>
+              <SignedIn>
+                <div className="space-y-2">
+                  <label htmlFor="prompt" className="text-sm font-medium">
+                    Video Prompt
+                  </label>
+                  <Textarea
+                    id="prompt"
+                    placeholder="E.g., A serene sunset over a mountain landscape with birds flying..."
+                    value={prompt}
+                    onChange={(e) => setPrompt(e.target.value)}
+                    className="min-h-[120px] resize-none"
+                    disabled={isGenerating}
+                  />
+                </div>
+              </SignedIn>
+              <SignedOut>
+                <div className="space-y-2">
+                  <label htmlFor="prompt" className="text-sm font-medium">
+                    Video Prompt
+                  </label>
+                  <Textarea
+                    id="prompt"
+                    placeholder="Sign in to start generating videos..."
+                    className="min-h-[120px] resize-none"
+                    disabled={true}
+                  />
+                </div>
+                <div className="p-4 bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-200 dark:border-amber-800">
+                  <p className="text-sm text-amber-700 dark:text-amber-300">
+                    Please sign in to access the video generation feature.
+                  </p>
+                </div>
+              </SignedOut>
 
               {isGenerating && (
                 <div className="space-y-2">
@@ -129,76 +192,85 @@ export default function Home() {
               )}
 
               {videoUrl && (
-                <div className="rounded-lg border bg-slate-50 dark:bg-slate-900 p-4 space-y-2">
-                  <div className="flex items-center gap-2 text-sm font-medium text-green-600 dark:text-green-400">
-                    <UploadIcon className="h-4 w-4" />
-                    Saved to Cloudflare R2
+                <div className="space-y-4">
+                  {/* Video Player */}
+                  <div className="rounded-lg overflow-hidden border bg-black">
+                    <video
+                      controls
+                      className="w-full"
+                      src={videoUrl}
+                      preload="metadata"
+                    >
+                      Your browser does not support the video tag.
+                    </video>
                   </div>
-                  <a
-                    href={videoUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-sm text-blue-600 hover:underline dark:text-blue-400"
-                  >
-                    View Video →
-                  </a>
+
+                  {/* Video Info */}
+                  <div className="rounded-lg border bg-slate-50 dark:bg-slate-900 p-4 space-y-3">
+                    <div className="flex items-center gap-2 text-sm font-medium text-green-600 dark:text-green-400">
+                      <UploadIcon className="h-4 w-4" />
+                      Saved to Cloudflare R2
+                    </div>
+                    {r2Key && (
+                      <p className="text-xs text-muted-foreground font-mono">
+                        {r2Key}
+                      </p>
+                    )}
+                    <div className="flex gap-2">
+                      <Button
+                        onClick={handleDownload}
+                        variant="outline"
+                        size="sm"
+                        className="flex-1"
+                      >
+                        <Download className="mr-2 h-4 w-4" />
+                        Download
+                      </Button>
+                      <Button
+                        onClick={() => window.open(videoUrl, "_blank")}
+                        variant="outline"
+                        size="sm"
+                        className="flex-1"
+                      >
+                        Open in New Tab
+                      </Button>
+                    </div>
+                  </div>
                 </div>
               )}
 
-              <Button
-                onClick={handleGenerate}
-                disabled={isGenerating}
-                className="w-full h-12 text-base"
-                size="lg"
-              >
-                {isGenerating ? (
-                  <>
-                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                    Generating...
-                  </>
-                ) : (
-                  <>
-                    <VideoIcon className="mr-2 h-5 w-5" />
-                    Generate Video
-                  </>
-                )}
-              </Button>
+              <SignedIn>
+                <Button
+                  onClick={handleGenerate}
+                  disabled={isGenerating}
+                  className="w-full h-12 text-base"
+                  size="lg"
+                >
+                  {isGenerating ? (
+                    <>
+                      <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                      Generating...
+                    </>
+                  ) : (
+                    <>
+                      <VideoIcon className="mr-2 h-5 w-5" />
+                      Generate Video
+                    </>
+                  )}
+                </Button>
+              </SignedIn>
+              <SignedOut>
+                <Button
+                  disabled={true}
+                  className="w-full h-12 text-base"
+                  size="lg"
+                >
+                  <VideoIcon className="mr-2 h-5 w-5" />
+                  Sign in to Generate Video
+                </Button>
+              </SignedOut>
             </CardContent>
           </Card>
-
-          {/* Info Cards */}
-          <div className="grid md:grid-cols-3 gap-4">
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">AI-Powered</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-muted-foreground">
-                  Leverages Veo3 API for high-quality video generation
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">Cloud Storage</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-muted-foreground">
-                  Stored securely in Cloudflare R2
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">Lightning Fast</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-muted-foreground">
-                  Hosted on Cloudflare&apos;s global edge network
-                </p>
-              </CardContent>
-            </Card>
-          </div>
         </div>
       </div>
     </main>
