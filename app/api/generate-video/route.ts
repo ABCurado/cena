@@ -34,7 +34,10 @@ export async function POST(request: NextRequest) {
       r2Bucket,
     });
 
-    console.log("Video generated successfully:", result.r2Key || result.videoUrl);
+    console.log(
+      "Video generated successfully:",
+      result.r2Key || result.videoUrl
+    );
 
     // Return success response
     return NextResponse.json({

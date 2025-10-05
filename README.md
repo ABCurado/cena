@@ -57,24 +57,31 @@ A modern web application that generates videos using the Veo3 API and automatica
 
 3. Set up Cloudflare R2 bucket:
    \`\`\`bash
+
    # Login to Cloudflare
+
    npx wrangler login
-   
+
    # Create R2 bucket
+
    npx wrangler r2 bucket create cena-videos
    \`\`\`
 
 4. Set up Clerk authentication:
+
    - Create a new application at [clerk.com/dashboard](https://clerk.com/dashboard)
    - Get your publishable key and secret key
 
 5. Create a \`.env.local\` file for local development:
    \`\`\`env
+
    # Clerk Authentication
-   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
-   CLERK_SECRET_KEY=sk_test_...
-   
+
+   NEXT*PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test*...
+   CLERK*SECRET_KEY=sk_test*...
+
    # Veo3 API
+
    VEO3_API_KEY=your_veo3_api_key
    \`\`\`
 
@@ -100,12 +107,15 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 Deploy to Cloudflare Workers:
 \`\`\`bash
+
 # Set production secrets
+
 npx wrangler secret put VEO3_API_KEY
 npx wrangler secret put CLERK_SECRET_KEY
 npx wrangler secret put NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
 
 # Deploy
+
 npm run deploy
 \`\`\`
 
@@ -115,28 +125,28 @@ Your app will be live at \`https://your-worker.workers.dev\` 🚀
 
 \`\`\`
 cena/
-├── app/                    # Next.js app directory
-│   ├── api/               # API routes
-│   │   ├── generate-video/ # Video generation endpoint
-│   │   ├── user/          # User info endpoint
-│   │   └── video/[key]/   # Video serving endpoint
-│   ├── layout.tsx         # Root layout
-│   └── page.tsx           # Main page
-├── components/            # React components
-│   └── ui/               # shadcn/ui components
-├── lib/                   # Utility functions
-│   ├── services/         # External service integrations
-│   │   ├── veo3.ts      # Veo3 API client
-│   │   └── r2.ts        # R2 upload utilities
-│   └── utils.ts          # Helper functions
-├── public/                # Static assets
-├── AGENTS.md             # LLM development guide
-├── COMMANDS.md           # Command reference
-├── design-system.md      # UI design system
-├── middleware.ts         # Clerk middleware
-├── wrangler.jsonc        # Cloudflare Worker config
-├── open-next.config.ts   # OpenNext configuration
-└── package.json          # Dependencies and scripts
+├── app/ # Next.js app directory
+│ ├── api/ # API routes
+│ │ ├── generate-video/ # Video generation endpoint
+│ │ ├── user/ # User info endpoint
+│ │ └── video/[key]/ # Video serving endpoint
+│ ├── layout.tsx # Root layout
+│ └── page.tsx # Main page
+├── components/ # React components
+│ └── ui/ # shadcn/ui components
+├── lib/ # Utility functions
+│ ├── services/ # External service integrations
+│ │ ├── veo3.ts # Veo3 API client
+│ │ └── r2.ts # R2 upload utilities
+│ └── utils.ts # Helper functions
+├── public/ # Static assets
+├── AGENTS.md # LLM development guide
+├── COMMANDS.md # Command reference
+├── design-system.md # UI design system
+├── middleware.ts # Clerk middleware
+├── wrangler.jsonc # Cloudflare Worker config
+├── open-next.config.ts # OpenNext configuration
+└── package.json # Dependencies and scripts
 \`\`\`
 
 ## How It Works
@@ -154,16 +164,20 @@ cena/
 ### Local Development (\`.env.local\`)
 
 \`\`\`env
+
 # Required for local dev
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
-CLERK_SECRET_KEY=sk_test_...
+
+NEXT*PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test*...
+CLERK*SECRET_KEY=sk_test*...
 VEO3_API_KEY=your_api_key
 \`\`\`
 
 ### Production (Cloudflare Secrets)
 
 \`\`\`bash
+
 # Set these as Wrangler secrets
+
 npx wrangler secret put VEO3_API_KEY
 npx wrangler secret put CLERK_SECRET_KEY
 npx wrangler secret put NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
@@ -172,19 +186,20 @@ npx wrangler secret put NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
 ### Bindings (Automatic)
 
 R2 bucket is accessed via Cloudflare bindings (configured in \`wrangler.jsonc\`):
+
 - **R2_BUCKET**: Automatic binding to \`cena-videos\` bucket
 - No environment variables needed for R2!
 
 ## Available Scripts
 
-| Script | Description |
-|--------|-------------|
-| \`npm run dev\` | Start development server |
-| \`npm run build\` | Build for production |
-| \`npm run preview\` | Preview production build locally |
-| \`npm run deploy\` | Deploy to Cloudflare Workers |
-| \`npm run lint\` | Run ESLint |
-| \`npm run cf-typegen\` | Generate Cloudflare types |
+| Script                 | Description                      |
+| ---------------------- | -------------------------------- |
+| \`npm run dev\`        | Start development server         |
+| \`npm run build\`      | Build for production             |
+| \`npm run preview\`    | Preview production build locally |
+| \`npm run deploy\`     | Deploy to Cloudflare Workers     |
+| \`npm run lint\`       | Run ESLint                       |
+| \`npm run cf-typegen\` | Generate Cloudflare types        |
 
 **📖 For detailed explanations, see [COMMANDS.md](./COMMANDS.md)**
 
