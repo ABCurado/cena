@@ -9,6 +9,7 @@ Complete reference for all commands and workflows in the Cena project.
 - [Development Workflow](#development-workflow)
 - [Deployment Workflow](#deployment-workflow)
 - [Environment Management](#environment-management)
+- [D1 Database](#d1-database)
 - [R2 Management](#r2-management)
 - [Troubleshooting](#troubleshooting)
 
@@ -277,6 +278,80 @@ npx wrangler secret delete VEO3_API_KEY
 - Permanently removes a secret
 
 **Warning:** This cannot be undone!
+
+---
+
+### D1 Database
+
+#### Create Database
+
+```bash
+npx wrangler d1 create DATABASE_NAME
+```
+
+**Example:**
+
+```bash
+npx wrangler d1 create cena-history
+```
+
+**What it does:**
+
+- Creates a new D1 SQLite database
+- Returns a database ID to add to `wrangler.jsonc`
+
+**After creation:** Add the binding to `wrangler.jsonc`:
+
+```jsonc
+{
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "cena-history",
+      "database_id": "<your-database-id>"
+    }
+  ]
+}
+```
+
+---
+
+#### Run SQL File (Migrations)
+
+```bash
+npx wrangler d1 execute DATABASE_NAME --remote --file=SQL_FILE
+```
+
+**Example - Initial Schema:**
+
+```bash
+npx wrangler d1 execute cena-history --remote --file=database/schema.sql
+```
+
+**What it does:**
+
+- Runs SQL commands from a file
+- `--remote` targets production database
+- Omit `--remote` for local development database
+
+---
+
+#### Execute SQL Query
+
+```bash
+npx wrangler d1 execute DATABASE_NAME --remote --command="SQL_QUERY"
+```
+
+**Example:**
+
+```bash
+npx wrangler d1 execute cena-history --remote --command="SELECT * FROM video_history LIMIT 10"
+```
+
+**What it does:**
+
+- Runs a single SQL command
+- Useful for quick queries and debugging
 
 ---
 
@@ -789,19 +864,22 @@ Then trigger the action in your app.
 
 ## Quick Reference
 
-| Task                 | Command                              |
-| -------------------- | ------------------------------------ |
-| Start dev server     | `npm run dev`                        |
-| Build for production | `npm run build`                      |
-| Preview locally      | `npm run preview`                    |
-| Deploy to production | `npm run deploy`                     |
-| View live logs       | `npx wrangler tail`                  |
-| Add secret           | `npx wrangler secret put NAME`       |
-| List secrets         | `npx wrangler secret list`           |
-| Create R2 bucket     | `npx wrangler r2 bucket create NAME` |
-| List R2 objects      | `npx wrangler r2 object list BUCKET` |
-| Generate types       | `npm run cf-typegen`                 |
-| Login to Cloudflare  | `npx wrangler login`                 |
+| Task                 | Command                                               |
+| -------------------- | ----------------------------------------------------- |
+| Start dev server     | `npm run dev`                                         |
+| Build for production | `npm run build`                                       |
+| Preview locally      | `npm run preview`                                     |
+| Deploy to production | `npm run deploy`                                      |
+| View live logs       | `npx wrangler tail`                                   |
+| Add secret           | `npx wrangler secret put NAME`                        |
+| List secrets         | `npx wrangler secret list`                            |
+| Create D1 database   | `npx wrangler d1 create NAME`                         |
+| Run SQL migration    | `npx wrangler d1 execute DB --remote --file=FILE`     |
+| Query D1             | `npx wrangler d1 execute DB --remote --command="SQL"` |
+| Create R2 bucket     | `npx wrangler r2 bucket create NAME`                  |
+| List R2 objects      | `npx wrangler r2 object list BUCKET`                  |
+| Generate types       | `npm run cf-typegen`                                  |
+| Login to Cloudflare  | `npx wrangler login`                                  |
 
 ---
 

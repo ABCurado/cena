@@ -13,6 +13,13 @@
       "bucket_name": "cena-videos"
     }
   ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "cena-history",
+      "database_id": "b19e016c-4807-450e-81e1-14c2a7078e3c"
+    }
+  ],
   "observability": {
     "logs": {
       "enabled": true

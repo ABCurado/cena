@@ -24,17 +24,25 @@ This document provides context and guidelines for Large Language Models (LLMs) w
 
 ```
 app/
-├── api/generate-video/    # Main API endpoint for video generation
-├── layout.tsx            # Root layout with global styles
-└── page.tsx              # Main UI page
+├── api/
+│   ├── generate-video/  # Main API endpoint for video generation
+│   ├── history/         # Video history feed endpoint
+│   └── video/[key]/     # Video serving endpoint
+├── layout.tsx           # Root layout with global styles
+└── page.tsx             # Main UI page
 
 lib/
 ├── services/
-│   ├── veo3.ts          # Veo3 API integration
-│   └── r2.ts            # Cloudflare R2 integration
-└── utils.ts             # Utility functions
+│   ├── veo3.ts         # Veo3 API integration
+│   └── r2.ts           # Cloudflare R2 integration
+└── utils.ts            # Utility functions
 
-components/ui/            # shadcn/ui components
+components/
+├── ui/                  # shadcn/ui components
+└── VideoHistory.tsx    # History feed component
+
+database/
+└── schema.sql          # D1 database schema
 ```
 
 ## Design Patterns
@@ -45,6 +53,10 @@ All external API interactions are encapsulated in service modules:
 
 - `lib/services/veo3.ts` - Handles Veo3 API calls
 - `lib/services/r2.ts` - Handles Cloudflare R2 storage operations
+
+Database schemas are in `database/` directory:
+
+- `database/schema.sql` - D1 database schema for video history
 
 This keeps API routes clean and makes services reusable.
 

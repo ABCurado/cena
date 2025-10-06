@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
+import { VideoHistory } from "@/components/VideoHistory";
 import { useToast } from "@/hooks/use-toast";
 import { SignedIn, SignedOut } from "@clerk/nextjs";
 import { Download, Loader2, UploadIcon, VideoIcon } from "lucide-react";
@@ -271,6 +272,9 @@ export default function Home() {
               </SignedOut>
             </CardContent>
           </Card>
+
+          {/* Video History */}
+          <VideoHistory />
         </div>
       </div>
     </main>

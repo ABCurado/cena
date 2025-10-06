@@ -1,4 +1,5 @@
 import { generateVideo } from "@/lib/services/veo3";
+import { auth, currentUser } from "@clerk/nextjs/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -11,6 +12,24 @@ const requestSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
+    // Check authentication
+    const { userId } = await auth();
+    if (!userId) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    // Get user info from Clerk
+    const user = await currentUser();
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: "User not found" },
+        { status: 404 }
+      );
+    }
+
     // Parse and validate request body
     const body = await request.json();
     const { prompt, duration, aspectRatio } = requestSchema.parse(body);
@@ -20,10 +39,14 @@ export async function POST(request: NextRequest) {
     // Access Cloudflare bindings
     const { env } = getCloudflareContext();
     const r2Bucket = env.R2_BUCKET;
+    const db = env.DB;
 
     if (!r2Bucket) {
-      console.error("R2_BUCKET binding not available");
       throw new Error("R2 storage not configured");
+    }
+
+    if (!db) {
+      throw new Error("Database not configured");
     }
 
     // Generate video using Veo3 API and upload to R2
@@ -38,6 +61,39 @@ export async function POST(request: NextRequest) {
       "Video generated successfully:",
       result.r2Key || result.videoUrl
     );
+
+    // Save to history in D1
+    const username =
+      user.username ||
+      user.firstName ||
+      user.emailAddresses[0]?.emailAddress ||
+      "Anonymous";
+    const userAvatar = user.imageUrl;
+
+    await db
+      .prepare(
+        `INSERT INTO video_history (
+          user_id,
+          username,
+          user_avatar,
+          prompt,
+          video_url,
+          r2_key,
+          created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        userId,
+        username,
+        userAvatar,
+        prompt,
+        result.videoUrl,
+        result.r2Key || "",
+        Date.now()
+      )
+      .run();
+
+    console.log("Saved to history");
 
     // Return success response
     return NextResponse.json({
