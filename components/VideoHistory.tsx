@@ -1,6 +1,7 @@
 "use client";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { getModelInfo, VideoModel } from "@/lib/services/types";
 import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -12,6 +13,7 @@ interface HistoryItem {
   prompt: string;
   video_url: string;
   r2_key: string;
+  model: VideoModel | "unknown";
   created_at: number;
 }
 
@@ -117,7 +119,7 @@ export function VideoHistory() {
 
               {/* User Info & Prompt */}
               <div className="p-4 space-y-3">
-                {/* User */}
+                {/* User & Model */}
                 <div className="flex items-center gap-3">
                   {item.user_avatar ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -139,6 +141,19 @@ export function VideoHistory() {
                       {formatDate(item.created_at)}
                     </p>
                   </div>
+                  {/* Model Badge */}
+                  {item.model !== "unknown" &&
+                    (() => {
+                      const modelInfo = getModelInfo(item.model as VideoModel);
+                      return modelInfo ? (
+                        <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-primary/10 text-primary">
+                          <span className="text-sm">{modelInfo.badge}</span>
+                          <span className="text-xs font-medium">
+                            {modelInfo.name}
+                          </span>
+                        </div>
+                      ) : null;
+                    })()}
                 </div>
 
                 {/* Prompt */}

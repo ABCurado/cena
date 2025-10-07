@@ -6,9 +6,10 @@ This document provides context and guidelines for Large Language Models (LLMs) w
 
 **Cena** is a Next.js application that:
 
-1. Generates videos using the Veo3 API based on text prompts
+1. Generates videos using multiple AI models (Veo3, OpenAI Sora, RunwayML Gen-4) based on text prompts
 2. Automatically uploads generated videos to Cloudflare R2
 3. Runs on Cloudflare Workers for global edge deployment
+4. Displays model information on video cards with badges
 
 ## Architecture
 
@@ -17,7 +18,8 @@ This document provides context and guidelines for Large Language Models (LLMs) w
 - **Frontend**: Next.js 15 + TypeScript + Tailwind CSS
 - **UI Components**: shadcn/ui (pre-built, customizable components)
 - **Backend**: Next.js API Routes
-- **APIs**: Veo3 (video generation), Cloudflare R2 (storage)
+- **APIs**: Veo3 (Google video generation), OpenAI Sora (OpenAI video generation), Cloudflare R2 (storage)
+- **Database**: Cloudflare D1 (SQLite-compatible serverless database)
 - **Deployment**: Cloudflare Workers (via @cloudflare/next-on-pages)
 
 ### Key Directories
@@ -34,15 +36,19 @@ app/
 lib/
 ├── services/
 │   ├── veo3.ts         # Veo3 API integration
+│   ├── openai.ts       # OpenAI Sora API integration
+│   ├── types.ts        # Shared types and model definitions
 │   └── r2.ts           # Cloudflare R2 integration
 └── utils.ts            # Utility functions
 
 components/
 ├── ui/                  # shadcn/ui components
-└── VideoHistory.tsx    # History feed component
+└── VideoHistory.tsx    # History feed component with model badges
 
 database/
-└── schema.sql          # D1 database schema
+├── schema.sql          # D1 database schema
+└── migrations/
+    └── 001_add_model_column.sql  # Migration for model tracking
 ```
 
 ## Design Patterns
@@ -52,13 +58,16 @@ database/
 All external API interactions are encapsulated in service modules:
 
 - `lib/services/veo3.ts` - Handles Veo3 API calls
+- `lib/services/openai.ts` - Handles OpenAI Sora API calls
+- `lib/services/types.ts` - Defines unified interfaces for all video generation services
 - `lib/services/r2.ts` - Handles Cloudflare R2 storage operations
 
 Database schemas are in `database/` directory:
 
 - `database/schema.sql` - D1 database schema for video history
+- `database/migrations/` - Database migrations for schema changes
 
-This keeps API routes clean and makes services reusable.
+This keeps API routes clean and makes services reusable. All video generation services implement a unified interface defined in `types.ts`, making it easy to add new models in the future.
 
 ### 2. Type Safety
 
@@ -75,7 +84,8 @@ This keeps API routes clean and makes services reusable.
 ### 4. Authentication
 
 - Cloudflare R2 uses S3-compatible access keys
-- Veo3 uses Bearer token authentication
+- Veo3 uses API key authentication
+- OpenAI uses Bearer token authentication
 - Credentials are never hardcoded, always from environment variables
 
 ## UI/UX Guidelines
@@ -142,11 +152,21 @@ export async function POST(request: NextRequest) {
 
 ### Required Variables
 
-- `VEO3_API_KEY` - Veo3 API authentication
+- `VEO3_API_KEY` - Veo3 API authentication (required for Veo3 model)
+- `OPENAI_API_KEY` - OpenAI API authentication (required for OpenAI Sora model)
 - `CF_R2_ACCOUNT_ID` - Cloudflare account ID
 - `CF_R2_ACCESS_KEY_ID` - R2 access key
 - `CF_R2_SECRET_ACCESS_KEY` - R2 secret key
 - `CF_R2_BUCKET_NAME` - R2 bucket name
+
+### Model-Specific Requirements
+
+Each AI model requires its own API key:
+
+- **Veo3**: Set `VEO3_API_KEY` from Google AI Studio
+- **OpenAI Sora**: Set `OPENAI_API_KEY` from OpenAI Platform
+
+You only need to set API keys for the models you plan to use.
 
 ### Authentication Setup
 
@@ -184,10 +204,25 @@ npm run deploy        # Deploy to Cloudflare
 
 ### Modifying Video Generation
 
-1. Update `lib/services/veo3.ts` for API changes
-2. Update `Veo3GenerateOptions` interface
-3. Update request schema in `app/api/generate-video/route.ts`
-4. Update UI form in `app/page.tsx`
+For existing models:
+
+1. Update the specific service file (`lib/services/veo3.ts` or `lib/services/openai.ts`)
+2. Update interfaces in `lib/services/types.ts` if changing the unified interface
+3. Update request schema in `app/api/generate-video/route.ts` if needed
+4. Update UI form in `app/page.tsx` if adding new parameters
+
+### Adding a New AI Model
+
+To add support for a new video generation model:
+
+1. **Create service file**: Add `lib/services/[model-name].ts`
+   - Implement the `VideoGenerateOptions` interface
+   - Return `VideoGenerationResult` with the model identifier
+2. **Update types**: Add the new model to `VideoModel` type in `lib/services/types.ts`
+3. **Update model list**: Add model info to `AVAILABLE_MODELS` in `lib/services/types.ts`
+4. **Update API route**: Add conditional logic in `app/api/generate-video/route.ts`
+5. **Add environment variable**: Document the new API key requirement
+6. **Update documentation**: Add the new model to `AGENTS.md`
 
 ### Changing Storage Behavior
 

@@ -1,4 +1,6 @@
-import { generateVideo } from "@/lib/services/veo3";
+import { generateOpenAIVideo } from "@/lib/services/openai";
+import { generateRunwayMLVideo } from "@/lib/services/runwayml";
+import { generateVeo3Video } from "@/lib/services/veo3";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextRequest, NextResponse } from "next/server";
@@ -6,8 +8,7 @@ import { z } from "zod";
 
 const requestSchema = z.object({
   prompt: z.string().min(1, "Prompt is required"),
-  duration: z.number().optional().default(5),
-  aspectRatio: z.enum(["16:9", "9:16", "1:1"]).optional().default("16:9"),
+  model: z.enum(["veo3", "openai", "runwayml"]).default("veo3"),
 });
 
 export async function POST(request: NextRequest) {
@@ -32,9 +33,9 @@ export async function POST(request: NextRequest) {
 
     // Parse and validate request body
     const body = await request.json();
-    const { prompt, duration, aspectRatio } = requestSchema.parse(body);
+    const { prompt, model } = requestSchema.parse(body);
 
-    console.log("Generating video with prompt:", prompt);
+    console.log(`Generating video with ${model} model. Prompt:`, prompt);
 
     // Access Cloudflare bindings
     const { env } = getCloudflareContext();
@@ -49,16 +50,30 @@ export async function POST(request: NextRequest) {
       throw new Error("Database not configured");
     }
 
-    // Generate video using Veo3 API and upload to R2
-    const result = await generateVideo({
-      prompt,
-      duration,
-      aspectRatio,
-      r2Bucket,
-    });
+    // Generate video using the selected model
+    let result;
+    if (model === "openai") {
+      result = await generateOpenAIVideo({
+        prompt,
+        model,
+        r2Bucket,
+      });
+    } else if (model === "runwayml") {
+      result = await generateRunwayMLVideo({
+        prompt,
+        model,
+        r2Bucket,
+      });
+    } else {
+      result = await generateVeo3Video({
+        prompt,
+        model,
+        r2Bucket,
+      });
+    }
 
     console.log(
-      "Video generated successfully:",
+      `Video generated successfully with ${model}:`,
       result.r2Key || result.videoUrl
     );
 
@@ -79,8 +94,9 @@ export async function POST(request: NextRequest) {
           prompt,
           video_url,
           r2_key,
+          model,
           created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         userId,
@@ -89,6 +105,7 @@ export async function POST(request: NextRequest) {
         prompt,
         result.videoUrl,
         result.r2Key || "",
+        result.model,
         Date.now()
       )
       .run();

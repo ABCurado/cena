@@ -9,15 +9,24 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { VideoHistory } from "@/components/VideoHistory";
 import { useToast } from "@/hooks/use-toast";
+import { AVAILABLE_MODELS, VideoModel } from "@/lib/services/types";
 import { SignedIn, SignedOut } from "@clerk/nextjs";
 import { Download, Loader2, UploadIcon, VideoIcon } from "lucide-react";
 import { useState } from "react";
 
 export default function Home() {
   const [prompt, setPrompt] = useState("");
+  const [selectedModel, setSelectedModel] = useState<VideoModel>("veo3");
   const [isGenerating, setIsGenerating] = useState(false);
   const [progress, setProgress] = useState(0);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
@@ -45,13 +54,13 @@ export default function Home() {
         setProgress((prev) => Math.min(prev + 10, 90));
       }, 500);
 
-      // Call Veo3 API to generate video
+      // Call video generation API with selected model
       const response = await fetch("/api/generate-video", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ prompt }),
+        body: JSON.stringify({ prompt, model: selectedModel }),
       });
 
       clearInterval(progressInterval);
@@ -147,6 +156,37 @@ export default function Home() {
             </CardHeader>
             <CardContent className="space-y-6">
               <SignedIn>
+                <div className="space-y-2">
+                  <label htmlFor="model" className="text-sm font-medium">
+                    AI Model
+                  </label>
+                  <Select
+                    value={selectedModel}
+                    onValueChange={(value) =>
+                      setSelectedModel(value as VideoModel)
+                    }
+                    disabled={isGenerating}
+                  >
+                    <SelectTrigger id="model">
+                      <SelectValue placeholder="Select a model" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {AVAILABLE_MODELS.map((model) => (
+                        <SelectItem key={model.id} value={model.id}>
+                          <div className="flex items-center gap-2">
+                            <span>{model.badge}</span>
+                            <div>
+                              <span className="font-medium">{model.name}</span>
+                              <span className="text-xs text-muted-foreground ml-2">
+                                {model.description}
+                              </span>
+                            </div>
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
                 <div className="space-y-2">
                   <label htmlFor="prompt" className="text-sm font-medium">
                     Video Prompt

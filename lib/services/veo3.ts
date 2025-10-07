@@ -5,28 +5,14 @@
 
 import { GoogleGenAI } from "@google/genai";
 import { uploadVideoToR2 } from "./r2";
-
-// Type for Cloudflare R2 Bucket
-type R2Bucket = any;
-
-export interface Veo3GenerateOptions {
-  prompt: string;
-  duration?: number;
-  aspectRatio?: "16:9" | "9:16" | "1:1";
-  r2Bucket?: R2Bucket;
-}
-
-export interface Veo3VideoResult {
-  videoUrl: string;
-  r2Key?: string;
-}
+import { VideoGenerateOptions, VideoGenerationResult } from "./types";
 
 /**
  * Generate a video using Veo 3 and upload to R2
  */
-export async function generateVideo(
-  options: Veo3GenerateOptions
-): Promise<Veo3VideoResult> {
+export async function generateVeo3Video(
+  options: VideoGenerateOptions
+): Promise<VideoGenerationResult> {
   const { prompt, r2Bucket } = options;
 
   const apiKey = process.env.VEO3_API_KEY;
@@ -118,6 +104,7 @@ export async function generateVideo(
         return {
           videoUrl: r2Result.publicUrl,
           r2Key: r2Result.key,
+          model: "veo3",
         };
       }
 
@@ -126,7 +113,10 @@ export async function generateVideo(
         ? `${videoUri}&key=${apiKey}`
         : `${videoUri}?key=${apiKey}`;
 
-      return { videoUrl: authenticatedUrl };
+      return {
+        videoUrl: authenticatedUrl,
+        model: "veo3",
+      };
     }
 
     throw new Error("No video generated in response");
