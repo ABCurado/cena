@@ -37,7 +37,14 @@ export function VideoHistory() {
       };
 
       if (data.success) {
-        setItems((prev) => [...prev, ...data.data]);
+        // Deduplicate by ID when appending new items
+        setItems((prev) => {
+          const combined = [...prev, ...data.data];
+          return combined.filter(
+            (item, index, self) =>
+              self.findIndex((i) => i.id === item.id) === index
+          );
+        });
         setHasMore(data.pagination.hasMore);
         setOffset((prev) => prev + 20);
       }

@@ -1,11 +1,13 @@
 # Cena - AI Video Generator
 
-A modern web application that generates videos using multiple AI models (Veo3, OpenAI Sora) and automatically stores them in Cloudflare R2. Built with Next.js 15, TypeScript, and Tailwind CSS, deployed on Cloudflare Workers.
+A modern web application that generates videos using 14+ AI models via Runware's unified API and automatically stores them in Cloudflare R2. Built with Next.js 15, TypeScript, and Tailwind CSS, deployed on Cloudflare Workers.
 
 ## Features
 
-- 🎥 **Multi-Model AI Video Generation**: Choose between Google's Veo3 or OpenAI's Sora for video generation
-- 🔄 **Model Selection UI**: Easy-to-use dropdown to select your preferred AI model
+- 🎥 **14+ AI Models**: Access Sora 2, Wan, KlingAI, Google Veo 3, MiniMax, Seedance, OmniHuman, Vidu, and more through a single API
+- 🔄 **Model Selection UI**: Easy-to-use dropdown showing all models with pricing
+- ⚙️ **Configurable Options**: Select resolution and duration for each generation
+- 💰 **Transparent Pricing**: See the cost before generating (prices from $0.143 to $3.20)
 - 🏷️ **Model Badges**: See which AI model generated each video in the history feed
 - ☁️ **Cloud Storage**: Automatically save generated videos to Cloudflare R2
 - 📜 **Video History**: Public feed showing all generated videos with user info and model badges (D1 Database)
@@ -21,10 +23,15 @@ A modern web application that generates videos using multiple AI models (Veo3, O
 - **Styling**: Tailwind CSS
 - **UI Components**: shadcn/ui
 - **Authentication**: Clerk
-- **AI Models**: 
-  - Google Veo3 (Video Generation)
-  - OpenAI Sora (Video Generation)
-  - RunwayML Gen-4 (Image-to-Video Generation)
+- **AI Models**: Runware unified API providing access to 14+ models:
+  - OpenAI: Sora 2, Sora 2 Pro (720p/1080p)
+  - Wan: 2.5 Preview (with audio), 2.2 A14B
+  - MiniMax: Hailuo 02
+  - Seedance: 1.0 Lite, 1.0 Pro
+  - ByteDance: OmniHuman-1
+  - Google: Veo 3, Veo 3 Fast (with/without audio)
+  - KlingAI: 2.5 Turbo Pro, 2.1 Master
+  - Vidu: Q1 (with audio)
 - **Database**: Cloudflare D1 (SQLite)
 - **Storage**: Cloudflare R2
 - **Deployment**: Cloudflare Workers via @opennextjs/cloudflare
@@ -45,10 +52,7 @@ A modern web application that generates videos using multiple AI models (Veo3, O
 
 - Node.js 18+
 - npm or pnpm
-- **AI Model API Keys** (at least one required):
-  - Veo3 API key from [Google AI Studio](https://aistudio.google.com/apikey)
-  - OpenAI API key from [OpenAI Platform](https://platform.openai.com/api-keys)
-  - RunwayML API key from [RunwayML](https://runwayml.com)
+- **Runware API Key** from [Runware](https://runware.ai) (provides access to all 14+ AI models)
 - [Cloudflare account](https://dash.cloudflare.com/sign-up) (for R2 storage, D1 database, and deployment)
 - [Clerk account](https://clerk.com) (for authentication)
 
@@ -98,12 +102,9 @@ A modern web application that generates videos using multiple AI models (Veo3, O
    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
    CLERK_SECRET_KEY=sk_test_...
 
-   # AI Model API Keys (add the ones you want to use)
-   VEO3_API_KEY=your_veo3_api_key          # For Google Veo3
-   OPENAI_API_KEY=your_openai_api_key      # For OpenAI Sora
+   # Runware API (provides access to all 20+ AI models)
+   RUNWARE_API_KEY=your_runware_api_key
    ```
-
-   **Note**: You only need to set API keys for the models you plan to use.
 
 6. Generate TypeScript types for Cloudflare bindings:
    ```bash
@@ -133,10 +134,8 @@ Deploy to Cloudflare Workers:
 npx wrangler secret put CLERK_SECRET_KEY
 npx wrangler secret put NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
 
-# Set AI model secrets (add the ones you plan to use)
-npx wrangler secret put VEO3_API_KEY      # For Google Veo3
-npx wrangler secret put OPENAI_API_KEY    # For OpenAI Sora
-npx wrangler secret put RUNWAYML_API_KEY  # For RunwayML Gen-4
+# Set Runware API key (required - provides access to all models)
+npx wrangler secret put RUNWARE_API_KEY
 
 # Deploy
 npm run deploy
@@ -165,9 +164,8 @@ cena/
 │       └── 001_add_model_column.sql
 ├── lib/                   # Utility functions
 │   ├── services/         # External service integrations
-│   │   ├── veo3.ts      # Veo3 API client
-│   │   ├── openai.ts    # OpenAI Sora API client
-│   │   ├── types.ts     # Shared types & model definitions
+│   │   ├── runware.ts   # Runware unified API client (20+ models)
+│   │   ├── types.ts     # Model configs, pricing, and definitions
 │   │   └── r2.ts        # R2 upload utilities
 │   └── utils.ts          # Helper functions
 ├── public/                # Static assets
@@ -182,17 +180,16 @@ cena/
 
 ## How It Works
 
-1. **Model Selection**: User selects an AI model (Veo3 or OpenAI Sora) from the dropdown
-2. **User Input**: User enters a video prompt in the UI
-3. **Video Generation**: Request sent to the selected model's API via `/api/generate-video`
-4. **Processing**:
-   - **Veo3**: Worker polls API until video is ready (up to 10 minutes)
-   - **OpenAI**: Direct response with video URL
-5. **Download**: Worker downloads generated video from the provider
-6. **Upload to R2**: Video automatically uploaded to Cloudflare R2 bucket
-7. **Save to D1**: Generation details (user, prompt, model, timestamp) saved to D1 database
-8. **Display**: Video player shown in UI with model badge + public history feed below
-9. **Serve Video**: Videos served through `/api/video/[key]` endpoint
+1. **Model Selection**: User selects from 20+ AI models with transparent pricing
+2. **Configuration**: User selects resolution and duration options for their chosen model
+3. **User Input**: User enters a video prompt in the UI
+4. **Video Generation**: Request sent to Runware API via `/api/generate-video`
+5. **Processing**: Worker polls Runware API until video is ready (typically 1-5 minutes)
+6. **Download**: Worker downloads generated video from Runware
+7. **Upload to R2**: Video automatically uploaded to Cloudflare R2 bucket
+8. **Save to D1**: Generation details (user, prompt, model, resolution, duration, timestamp) saved to D1 database
+9. **Display**: Video player shown in UI with model badge + public history feed below
+10. **Serve Video**: Videos served through `/api/video/[key]` endpoint
 
 ## Environment Variables
 
@@ -203,10 +200,8 @@ cena/
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
 CLERK_SECRET_KEY=sk_test_...
 
-   # AI Model API Keys (add the ones you want to use)
-   VEO3_API_KEY=your_veo3_key       # For Google Veo3
-   OPENAI_API_KEY=your_openai_key   # For OpenAI Sora
-   RUNWAYML_API_KEY=your_runway_key # For RunwayML Gen-4
+# Runware API (provides access to all 20+ models)
+RUNWARE_API_KEY=your_runware_api_key
 ```
 
 ### Production (Cloudflare Secrets)
@@ -216,9 +211,8 @@ CLERK_SECRET_KEY=sk_test_...
 npx wrangler secret put CLERK_SECRET_KEY
 npx wrangler secret put NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
 
-# AI Models (add the ones you want to use)
-npx wrangler secret put VEO3_API_KEY
-npx wrangler secret put OPENAI_API_KEY
+# Runware API (required)
+npx wrangler secret put RUNWARE_API_KEY
 ```
 
 ### Bindings (Automatic)
@@ -254,8 +248,9 @@ MIT
 
 ### AI Models
 
-- [Veo3 API Documentation](https://ai.google.dev/gemini-api/docs/video)
-- [OpenAI Video API Documentation](https://platform.openai.com/docs/api-reference/videos)
+- [Runware Documentation](https://runware.ai/docs/en/video-inference/introduction)
+- [Runware API Reference](https://runware.ai/docs/en/video-inference/api-reference)
+- [Runware Pricing](https://runware.ai/pricing)
 
 ### Infrastructure
 

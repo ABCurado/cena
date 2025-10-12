@@ -6,9 +6,48 @@
 export type R2Bucket = any;
 
 /**
- * Supported AI models for video generation
+ * Supported AI models for video generation via Runware
  */
-export type VideoModel = "veo3" | "openai" | "runwayml";
+export type VideoModel =
+  // OpenAI Sora models
+  | "sora-2"
+  | "sora-2-pro-720p"
+  | "sora-2-pro-1080p"
+  // Wan models
+  | "wan-2.5-preview"
+  | "wan-2.2-a14b"
+  // MiniMax models
+  | "minimax-hailuo-02"
+  // Seedance models
+  | "seedance-1.0-pro"
+  | "seedance-1.0-lite"
+  // ByteDance models
+  | "omnihuman-1"
+  // Google Veo models
+  | "google-veo-3-fast"
+  | "google-veo-3-fast-audio"
+  | "google-veo-3"
+  // KlingAI models
+  | "klingai-2.5-turbo-pro"
+  | "klingai-2.1-master"
+  // Vidu models
+  | "vidu-q1";
+
+/**
+ * Model configuration with pricing and options
+ */
+export interface ModelConfig {
+  id: VideoModel;
+  apiModel: string; // The actual model AIR identifier for Runware API
+  name: string;
+  description: string;
+  badge: string;
+  price: number;
+  resolution: string;
+  duration: number;
+  resolutionOptions: string[];
+  durationOptions: number[];
+}
 
 /**
  * Options for video generation (unified interface)
@@ -16,6 +55,8 @@ export type VideoModel = "veo3" | "openai" | "runwayml";
 export interface VideoGenerateOptions {
   prompt: string;
   model: VideoModel;
+  resolution?: string;
+  duration?: number;
   r2Bucket?: R2Bucket;
 }
 
@@ -35,36 +76,290 @@ export interface ModelInfo {
   id: VideoModel;
   name: string;
   description: string;
-  badge: string; // Emoji or icon identifier
+  badge: string;
+  price: number;
 }
 
 /**
- * Available models configuration
+ * Available models configuration with Runware
+ *
+ * AIR format: provider:id@version
+ * Providers: openai, runware, minimax, bytedance, google, klingai, vidu, pixverse
  */
-export const AVAILABLE_MODELS: ModelInfo[] = [
+export const AVAILABLE_MODELS: ModelConfig[] = [
+  // OpenAI Sora models
   {
-    id: "veo3",
-    name: "Veo 3",
-    description: "Google's latest video generation model",
+    id: "sora-2",
+    apiModel: "openai:3@1",
+    name: "Sora 2",
+    description: "OpenAI's next-gen video model - 720p, 4-12s",
     badge: "🎬",
+    price: 0.8,
+    resolution: "720p",
+    duration: 8,
+    resolutionOptions: ["720p"],
+    durationOptions: [4, 8, 12],
   },
   {
-    id: "openai",
-    name: "OpenAI Sora",
-    description: "OpenAI's video generation model",
-    badge: "🤖",
+    id: "sora-2-pro-720p",
+    apiModel: "openai:3@2",
+    name: "Sora 2 Pro",
+    description: "Higher-quality Sora 2 - 720p/1080p, 4-12s",
+    badge: "⭐",
+    price: 2.4,
+    resolution: "720p",
+    duration: 8,
+    resolutionOptions: ["720p", "1080p"],
+    durationOptions: [4, 8, 12],
   },
   {
-    id: "runwayml",
-    name: "RunwayML Gen-4",
-    description: "RunwayML's Gen-4 Turbo model",
-    badge: "🎨",
+    id: "sora-2-pro-1080p",
+    apiModel: "openai:3@2",
+    name: "Sora 2 Pro HD",
+    description: "Higher-quality Sora 2 - 1080p, 4-12s",
+    badge: "⭐",
+    price: 3.0,
+    resolution: "1080p",
+    duration: 8,
+    resolutionOptions: ["720p", "1080p"],
+    durationOptions: [4, 8, 12],
+  },
+  // Wan models
+  {
+    id: "wan-2.5-preview",
+    apiModel: "runware:201@1",
+    name: "Wan 2.5 Preview",
+    description: "Text/image-to-video with native audio - ~10s",
+    badge: "🎵",
+    price: 0.5,
+    resolution: "720p",
+    duration: 10,
+    resolutionOptions: ["720p"],
+    durationOptions: [10],
+  },
+  {
+    id: "wan-2.2-a14b",
+    apiModel: "runware:200@6",
+    name: "Wan 2.2 A14B",
+    description: "Cinematic video with MoE model - 720p",
+    badge: "🎞️",
+    price: 0.4,
+    resolution: "720p",
+    duration: 8,
+    resolutionOptions: ["480p", "720p"],
+    durationOptions: [8],
+  },
+  // MiniMax models
+  {
+    id: "minimax-hailuo-02",
+    apiModel: "minimax:3@1",
+    name: "MiniMax Hailuo 02",
+    description: "Dynamic theatrical visuals - 1080p, 6s",
+    badge: "🌊",
+    price: 0.49,
+    resolution: "1080p",
+    duration: 6,
+    resolutionOptions: ["768p", "1080p"],
+    durationOptions: [6, 10],
+  },
+  // Seedance models
+  {
+    id: "seedance-1.0-lite",
+    apiModel: "bytedance:1@1",
+    name: "Seedance 1.0 Lite",
+    description: "Fast, efficient video creation - 1080p, 5s",
+    badge: "🌱",
+    price: 0.143,
+    resolution: "1080p",
+    duration: 5,
+    resolutionOptions: ["1080p"],
+    durationOptions: [3, 6, 12],
+  },
+  {
+    id: "seedance-1.0-pro",
+    apiModel: "bytedance:2@1",
+    name: "Seedance 1.0 Pro",
+    description: "Advanced smooth video - 1080p, 5-10s",
+    badge: "🌿",
+    price: 0.484,
+    resolution: "1080p",
+    duration: 5,
+    resolutionOptions: ["1080p"],
+    durationOptions: [3, 6, 12],
+  },
+  // ByteDance OmniHuman
+  {
+    id: "omnihuman-1",
+    apiModel: "bytedance:5@1",
+    name: "OmniHuman-1",
+    description: "High-fidelity human video from image + audio",
+    badge: "🎭",
+    price: 0.5,
+    resolution: "720p",
+    duration: 5,
+    resolutionOptions: ["720p"],
+    durationOptions: [5],
+  },
+  // Google Veo models
+  {
+    id: "google-veo-3-fast",
+    apiModel: "google:3@1",
+    name: "Google Veo 3 Fast",
+    description: "Fast Veo 3 with native audio - 1080p, 8s",
+    badge: "🚀",
+    price: 0.8,
+    resolution: "1080p",
+    duration: 8,
+    resolutionOptions: ["1080p"],
+    durationOptions: [8],
+  },
+  {
+    id: "google-veo-3-fast-audio",
+    apiModel: "google:3@1",
+    name: "Google Veo 3 Fast + Audio",
+    description: "Fast Veo 3 with enhanced audio - 1080p, 8s",
+    badge: "🎵",
+    price: 1.2,
+    resolution: "1080p",
+    duration: 8,
+    resolutionOptions: ["1080p"],
+    durationOptions: [8],
+  },
+  {
+    id: "google-veo-3",
+    apiModel: "google:3@0",
+    name: "Google Veo 3",
+    description: "State-of-the-art video gen - 720p, 8s",
+    badge: "🎬",
+    price: 1.6,
+    resolution: "720p",
+    duration: 8,
+    resolutionOptions: ["720p"],
+    durationOptions: [8],
+  },
+  // KlingAI models
+  {
+    id: "klingai-2.5-turbo-pro",
+    apiModel: "klingai:6@1",
+    name: "KlingAI 2.5 Turbo Pro",
+    description: "Turbocharged cinematic video - 1080p, 5-10s",
+    badge: "⚡",
+    price: 0.35,
+    resolution: "1080p",
+    duration: 5,
+    resolutionOptions: ["1080p"],
+    durationOptions: [5, 10],
+  },
+  {
+    id: "klingai-2.1-master",
+    apiModel: "klingai:5@3",
+    name: "KlingAI 2.1 Master",
+    description: "Best-in-class coherence & photorealism - 1080p, 5-10s",
+    badge: "👑",
+    price: 0.924,
+    resolution: "1080p",
+    duration: 5,
+    resolutionOptions: ["1080p"],
+    durationOptions: [5, 10],
+  },
+  // Vidu models
+  {
+    id: "vidu-q1",
+    apiModel: "vidu:1@1",
+    name: "Vidu Q1",
+    description: "Built-in audio generation - 1080p, 5s",
+    badge: "📹",
+    price: 0.22,
+    resolution: "1080p",
+    duration: 5,
+    resolutionOptions: ["1080p"],
+    durationOptions: [5],
   },
 ];
 
 /**
- * Get model info by ID
+ * Get model configuration by ID
+ */
+export function getModelConfig(modelId: VideoModel): ModelConfig | undefined {
+  return AVAILABLE_MODELS.find((m) => m.id === modelId);
+}
+
+/**
+ * Get model info for UI display
  */
 export function getModelInfo(modelId: VideoModel): ModelInfo | undefined {
-  return AVAILABLE_MODELS.find((m) => m.id === modelId);
+  const config = getModelConfig(modelId);
+  if (!config) return undefined;
+
+  return {
+    id: config.id,
+    name: config.name,
+    description: config.description,
+    badge: config.badge,
+    price: config.price,
+  };
+}
+
+/**
+ * Workspace (film project) interface
+ */
+export interface Workspace {
+  id: number;
+  name: string;
+  description: string | null;
+  thumbnail_key: string | null;
+  created_at: number;
+  updated_at: number;
+  video_count?: number; // Optional, populated in list view
+}
+
+/**
+ * Prompt template interface
+ */
+export interface PromptTemplate {
+  id: number;
+  workspace_id: number;
+  name: string;
+  text: string;
+  category: string | null; // "camera", "character", "background", "other", or null
+  version: number;
+  created_at: number;
+  updated_at: number;
+}
+
+/**
+ * Workspace image (character reference) interface
+ */
+export interface WorkspaceImage {
+  id: number;
+  workspace_id: number;
+  name: string;
+  r2_key: string;
+  url: string;
+  created_at: number;
+}
+
+/**
+ * Video history record with workspace
+ */
+export interface VideoRecord {
+  id: number;
+  user_id: string;
+  username: string;
+  user_avatar: string | null;
+  prompt: string;
+  video_url: string;
+  r2_key: string;
+  model: string;
+  workspace_id: number | null;
+  created_at: number;
+}
+
+/**
+ * Workspace with all related data (for detail page)
+ */
+export interface WorkspaceWithDetails extends Workspace {
+  templates: PromptTemplate[];
+  images: WorkspaceImage[];
+  videos: VideoRecord[];
 }

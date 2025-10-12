@@ -9,6 +9,7 @@ import {
 } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import Link from "next/link";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"] });
@@ -29,11 +30,27 @@ export default function RootLayout({
         <body className={inter.className}>
           <header className="border-b bg-background">
             <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold">Cena</h1>
-                <span className="text-sm text-muted-foreground">
-                  AI Video Generator
-                </span>
+              <div className="flex items-center gap-6">
+                <Link href="/" className="flex items-center gap-2">
+                  <h1 className="text-xl font-bold">Cena</h1>
+                  <span className="text-sm text-muted-foreground">
+                    AI Video Generator
+                  </span>
+                </Link>
+                <nav className="flex items-center gap-4">
+                  <Link
+                    href="/"
+                    className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    Home
+                  </Link>
+                  <Link
+                    href="/workspaces"
+                    className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    Workspaces
+                  </Link>
+                </nav>
               </div>
               <div className="flex items-center gap-4">
                 <SignedOut>

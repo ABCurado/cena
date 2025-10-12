@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
     // Fetch history from D1 (newest first)
     const { results } = await db
       .prepare(
-        `SELECT 
+        `SELECT DISTINCT
           id,
           user_id,
           username,

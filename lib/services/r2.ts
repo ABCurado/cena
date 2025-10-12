@@ -1,6 +1,6 @@
 /**
  * Cloudflare R2 Service
- * Handles video uploads to R2 storage
+ * Handles video and image uploads to R2 storage
  */
 
 // Type for Cloudflare R2 Bucket
@@ -9,6 +9,12 @@ type R2Bucket = any;
 export interface UploadToR2Options {
   videoBuffer: ArrayBuffer;
   fileName: string;
+}
+
+export interface UploadImageToR2Options {
+  imageBuffer: ArrayBuffer;
+  fileName: string;
+  workspaceId: number;
 }
 
 export interface R2UploadResult {
@@ -53,6 +59,81 @@ export async function uploadVideoToR2(
     console.error("Error uploading to R2:", error);
     throw new Error(
       `Failed to upload video to R2: ${
+        error instanceof Error ? error.message : "Unknown error"
+      }`
+    );
+  }
+}
+
+/**
+ * Upload a workspace image to Cloudflare R2
+ */
+export async function uploadImageToR2(
+  r2Bucket: R2Bucket,
+  options: UploadImageToR2Options
+): Promise<R2UploadResult> {
+  const { imageBuffer, fileName, workspaceId } = options;
+
+  // Create a unique key for the image in workspace folder
+  const timestamp = Date.now();
+  const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9.-]/g, "_");
+  const key = `workspace-images/${workspaceId}/${timestamp}-${sanitizedFileName}`;
+
+  try {
+    console.log(`Uploading workspace image to R2: ${key}`);
+
+    // Determine content type based on file extension
+    const ext = fileName.split(".").pop()?.toLowerCase();
+    const contentTypeMap: Record<string, string> = {
+      jpg: "image/jpeg",
+      jpeg: "image/jpeg",
+      png: "image/png",
+      gif: "image/gif",
+      webp: "image/webp",
+    };
+    const contentType = contentTypeMap[ext || ""] || "image/jpeg";
+
+    // Upload to R2
+    await r2Bucket.put(key, imageBuffer, {
+      httpMetadata: {
+        contentType,
+      },
+    });
+
+    console.log(`Successfully uploaded workspace image: ${key}`);
+
+    // Return the key - the public URL will be served through our API
+    const publicUrl = `/api/video/${encodeURIComponent(key)}`;
+
+    return {
+      key,
+      publicUrl,
+    };
+  } catch (error) {
+    console.error("Error uploading image to R2:", error);
+    throw new Error(
+      `Failed to upload image to R2: ${
+        error instanceof Error ? error.message : "Unknown error"
+      }`
+    );
+  }
+}
+
+/**
+ * Delete an object from R2
+ */
+export async function deleteFromR2(
+  r2Bucket: R2Bucket,
+  key: string
+): Promise<void> {
+  try {
+    console.log(`Deleting from R2: ${key}`);
+    await r2Bucket.delete(key);
+    console.log(`Successfully deleted: ${key}`);
+  } catch (error) {
+    console.error("Error deleting from R2:", error);
+    throw new Error(
+      `Failed to delete from R2: ${
         error instanceof Error ? error.message : "Unknown error"
       }`
     );

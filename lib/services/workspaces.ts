@@ -1,0 +1,451 @@
+/**
+ * Workspace Service
+ * Handles workspace CRUD operations
+ */
+
+import type {
+  PromptTemplate,
+  VideoRecord,
+  Workspace,
+  WorkspaceImage,
+  WorkspaceWithDetails,
+} from "./types";
+
+/**
+ * Get all workspaces with video counts
+ */
+export async function getWorkspaces(db: D1Database): Promise<Workspace[]> {
+  try {
+    const results = await db
+      .prepare(
+        `
+      SELECT 
+        w.*,
+        COUNT(DISTINCT vh.id) as video_count
+      FROM workspaces w
+      LEFT JOIN video_history vh ON vh.workspace_id = w.id
+      GROUP BY w.id
+      ORDER BY w.created_at DESC
+    `
+      )
+      .all();
+
+    return (results.results || []) as unknown as Workspace[];
+  } catch (error) {
+    console.error("Error fetching workspaces:", error);
+    throw new Error("Failed to fetch workspaces");
+  }
+}
+
+/**
+ * Get a single workspace with all details
+ */
+export async function getWorkspace(
+  db: D1Database,
+  workspaceId: number
+): Promise<WorkspaceWithDetails | null> {
+  try {
+    // Get workspace
+    const workspaceResult = await db
+      .prepare("SELECT * FROM workspaces WHERE id = ?")
+      .bind(workspaceId)
+      .first();
+
+    if (!workspaceResult) {
+      return null;
+    }
+
+    // Get templates
+    const templatesResult = await db
+      .prepare(
+        "SELECT * FROM prompt_templates WHERE workspace_id = ? ORDER BY created_at DESC"
+      )
+      .bind(workspaceId)
+      .all();
+
+    // Get images
+    const imagesResult = await db
+      .prepare(
+        "SELECT * FROM workspace_images WHERE workspace_id = ? ORDER BY created_at DESC"
+      )
+      .bind(workspaceId)
+      .all();
+
+    // Get videos
+    const videosResult = await db
+      .prepare(
+        "SELECT DISTINCT * FROM video_history WHERE workspace_id = ? ORDER BY created_at DESC"
+      )
+      .bind(workspaceId)
+      .all();
+
+    const workspace: WorkspaceWithDetails = {
+      ...(workspaceResult as unknown as Workspace),
+      templates: (templatesResult.results || []) as unknown as PromptTemplate[],
+      images: (imagesResult.results || []) as unknown as WorkspaceImage[],
+      videos: (videosResult.results || []) as unknown as VideoRecord[],
+    };
+
+    return workspace;
+  } catch (error) {
+    console.error("Error fetching workspace:", error);
+    throw new Error("Failed to fetch workspace");
+  }
+}
+
+/**
+ * Create a new workspace
+ */
+export async function createWorkspace(
+  db: D1Database,
+  data: { name: string; description?: string }
+): Promise<Workspace> {
+  const now = Date.now();
+
+  try {
+    const result = await db
+      .prepare(
+        "INSERT INTO workspaces (name, description, created_at, updated_at) VALUES (?, ?, ?, ?)"
+      )
+      .bind(data.name, data.description || null, now, now)
+      .run();
+
+    const workspaceId = result.meta.last_row_id;
+
+    // Fetch the created workspace
+    const workspace = await db
+      .prepare("SELECT * FROM workspaces WHERE id = ?")
+      .bind(workspaceId)
+      .first();
+
+    return workspace as unknown as Workspace;
+  } catch (error) {
+    console.error("Error creating workspace:", error);
+    throw new Error("Failed to create workspace");
+  }
+}
+
+/**
+ * Update a workspace
+ */
+export async function updateWorkspace(
+  db: D1Database,
+  workspaceId: number,
+  data: { name?: string; description?: string; thumbnail_key?: string }
+): Promise<Workspace> {
+  const now = Date.now();
+
+  try {
+    // Build dynamic update query
+    const updates: string[] = [];
+    const values: any[] = [];
+
+    if (data.name !== undefined) {
+      updates.push("name = ?");
+      values.push(data.name);
+    }
+    if (data.description !== undefined) {
+      updates.push("description = ?");
+      values.push(data.description);
+    }
+    if (data.thumbnail_key !== undefined) {
+      updates.push("thumbnail_key = ?");
+      values.push(data.thumbnail_key);
+    }
+
+    updates.push("updated_at = ?");
+    values.push(now);
+    values.push(workspaceId);
+
+    await db
+      .prepare(`UPDATE workspaces SET ${updates.join(", ")} WHERE id = ?`)
+      .bind(...values)
+      .run();
+
+    // Fetch the updated workspace
+    const workspace = await db
+      .prepare("SELECT * FROM workspaces WHERE id = ?")
+      .bind(workspaceId)
+      .first();
+
+    return workspace as unknown as Workspace;
+  } catch (error) {
+    console.error("Error updating workspace:", error);
+    throw new Error("Failed to update workspace");
+  }
+}
+
+/**
+ * Delete a workspace (cascade deletes templates, images, and unlinks videos)
+ */
+export async function deleteWorkspace(
+  db: D1Database,
+  workspaceId: number
+): Promise<void> {
+  try {
+    await db
+      .prepare("DELETE FROM workspaces WHERE id = ?")
+      .bind(workspaceId)
+      .run();
+  } catch (error) {
+    console.error("Error deleting workspace:", error);
+    throw new Error("Failed to delete workspace");
+  }
+}
+
+/**
+ * Create a prompt template
+ */
+export async function createPromptTemplate(
+  db: D1Database,
+  workspaceId: number,
+  data: {
+    name: string;
+    text: string;
+    category?: string;
+  }
+): Promise<PromptTemplate> {
+  const now = Date.now();
+
+  try {
+    // Check if a template with the same name exists in this workspace
+    const existingTemplate = await db
+      .prepare(
+        "SELECT MAX(version) as max_version FROM prompt_templates WHERE workspace_id = ? AND name = ?"
+      )
+      .bind(workspaceId, data.name)
+      .first();
+
+    const version = existingTemplate?.max_version
+      ? (existingTemplate.max_version as number) + 1
+      : 1;
+
+    const result = await db
+      .prepare(
+        "INSERT INTO prompt_templates (workspace_id, name, text, category, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+      )
+      .bind(
+        workspaceId,
+        data.name,
+        data.text,
+        data.category || null,
+        version,
+        now,
+        now
+      )
+      .run();
+
+    const templateId = result.meta.last_row_id;
+
+    const template = await db
+      .prepare("SELECT * FROM prompt_templates WHERE id = ?")
+      .bind(templateId)
+      .first();
+
+    return template as unknown as PromptTemplate;
+  } catch (error) {
+    console.error("Error creating prompt template:", error);
+    throw new Error("Failed to create prompt template");
+  }
+}
+
+/**
+ * Get templates for a workspace, optionally with version history
+ */
+export async function getTemplates(
+  db: D1Database,
+  workspaceId: number
+): Promise<PromptTemplate[]> {
+  try {
+    const result = await db
+      .prepare(
+        "SELECT * FROM prompt_templates WHERE workspace_id = ? ORDER BY name, version DESC"
+      )
+      .bind(workspaceId)
+      .all();
+
+    return (result.results || []) as unknown as PromptTemplate[];
+  } catch (error) {
+    console.error("Error fetching templates:", error);
+    throw new Error("Failed to fetch templates");
+  }
+}
+
+/**
+ * Get latest version of each template
+ */
+export async function getLatestTemplates(
+  db: D1Database,
+  workspaceId: number
+): Promise<PromptTemplate[]> {
+  try {
+    const result = await db
+      .prepare(
+        `
+        SELECT pt.*
+        FROM prompt_templates pt
+        INNER JOIN (
+          SELECT name, MAX(version) as max_version
+          FROM prompt_templates
+          WHERE workspace_id = ?
+          GROUP BY name
+        ) latest ON pt.name = latest.name AND pt.version = latest.max_version
+        WHERE pt.workspace_id = ?
+        ORDER BY pt.created_at DESC
+      `
+      )
+      .bind(workspaceId, workspaceId)
+      .all();
+
+    return (result.results || []) as unknown as PromptTemplate[];
+  } catch (error) {
+    console.error("Error fetching latest templates:", error);
+    throw new Error("Failed to fetch latest templates");
+  }
+}
+
+/**
+ * Update a prompt template (creates new version)
+ */
+export async function updatePromptTemplate(
+  db: D1Database,
+  templateId: number,
+  data: { name?: string; text?: string; category?: string }
+): Promise<PromptTemplate> {
+  const now = Date.now();
+
+  try {
+    // Get the current template
+    const currentTemplate = await db
+      .prepare("SELECT * FROM prompt_templates WHERE id = ?")
+      .bind(templateId)
+      .first();
+
+    if (!currentTemplate) {
+      throw new Error("Template not found");
+    }
+
+    const template = currentTemplate as unknown as PromptTemplate;
+
+    // Check if name is changing - if so, check version of new name
+    const newName = data.name !== undefined ? data.name : template.name;
+    const existingTemplate = await db
+      .prepare(
+        "SELECT MAX(version) as max_version FROM prompt_templates WHERE workspace_id = ? AND name = ?"
+      )
+      .bind(template.workspace_id, newName)
+      .first();
+
+    const newVersion = existingTemplate?.max_version
+      ? (existingTemplate.max_version as number) + 1
+      : 1;
+
+    // Create new version
+    const result = await db
+      .prepare(
+        "INSERT INTO prompt_templates (workspace_id, name, text, category, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+      )
+      .bind(
+        template.workspace_id,
+        newName,
+        data.text !== undefined ? data.text : template.text,
+        data.category !== undefined ? data.category : template.category,
+        newVersion,
+        now,
+        now
+      )
+      .run();
+
+    const newTemplateId = result.meta.last_row_id;
+
+    const newTemplate = await db
+      .prepare("SELECT * FROM prompt_templates WHERE id = ?")
+      .bind(newTemplateId)
+      .first();
+
+    return newTemplate as unknown as PromptTemplate;
+  } catch (error) {
+    console.error("Error updating prompt template:", error);
+    throw new Error("Failed to update prompt template");
+  }
+}
+
+/**
+ * Delete a prompt template
+ */
+export async function deletePromptTemplate(
+  db: D1Database,
+  templateId: number
+): Promise<void> {
+  try {
+    await db
+      .prepare("DELETE FROM prompt_templates WHERE id = ?")
+      .bind(templateId)
+      .run();
+  } catch (error) {
+    console.error("Error deleting prompt template:", error);
+    throw new Error("Failed to delete prompt template");
+  }
+}
+
+/**
+ * Create a workspace image
+ */
+export async function createWorkspaceImage(
+  db: D1Database,
+  workspaceId: number,
+  data: { name: string; r2_key: string; url: string }
+): Promise<WorkspaceImage> {
+  const now = Date.now();
+
+  try {
+    const result = await db
+      .prepare(
+        "INSERT INTO workspace_images (workspace_id, name, r2_key, url, created_at) VALUES (?, ?, ?, ?, ?)"
+      )
+      .bind(workspaceId, data.name, data.r2_key, data.url, now)
+      .run();
+
+    const imageId = result.meta.last_row_id;
+
+    const image = await db
+      .prepare("SELECT * FROM workspace_images WHERE id = ?")
+      .bind(imageId)
+      .first();
+
+    return image as unknown as WorkspaceImage;
+  } catch (error) {
+    console.error("Error creating workspace image:", error);
+    throw new Error("Failed to create workspace image");
+  }
+}
+
+/**
+ * Delete a workspace image
+ */
+export async function deleteWorkspaceImage(
+  db: D1Database,
+  imageId: number
+): Promise<WorkspaceImage | null> {
+  try {
+    // Get image before deleting (to return r2_key for cleanup)
+    const image = await db
+      .prepare("SELECT * FROM workspace_images WHERE id = ?")
+      .bind(imageId)
+      .first();
+
+    if (!image) {
+      return null;
+    }
+
+    await db
+      .prepare("DELETE FROM workspace_images WHERE id = ?")
+      .bind(imageId)
+      .run();
+
+    return image as unknown as WorkspaceImage;
+  } catch (error) {
+    console.error("Error deleting workspace image:", error);
+    throw new Error("Failed to delete workspace image");
+  }
+}

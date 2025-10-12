@@ -19,14 +19,20 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { VideoHistory } from "@/components/VideoHistory";
 import { useToast } from "@/hooks/use-toast";
-import { AVAILABLE_MODELS, VideoModel } from "@/lib/services/types";
+import {
+  AVAILABLE_MODELS,
+  VideoModel,
+  getModelConfig,
+} from "@/lib/services/types";
 import { SignedIn, SignedOut } from "@clerk/nextjs";
 import { Download, Loader2, UploadIcon, VideoIcon } from "lucide-react";
 import { useState } from "react";
 
 export default function Home() {
   const [prompt, setPrompt] = useState("");
-  const [selectedModel, setSelectedModel] = useState<VideoModel>("veo3");
+  const [selectedModel, setSelectedModel] = useState<VideoModel>("vidu-q1");
+  const [selectedResolution, setSelectedResolution] = useState<string>("1080p");
+  const [selectedDuration, setSelectedDuration] = useState<number>(5);
   const [isGenerating, setIsGenerating] = useState(false);
   const [progress, setProgress] = useState(0);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
@@ -54,13 +60,18 @@ export default function Home() {
         setProgress((prev) => Math.min(prev + 10, 90));
       }, 500);
 
-      // Call video generation API with selected model
+      // Call video generation API with selected model, resolution, and duration
       const response = await fetch("/api/generate-video", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ prompt, model: selectedModel }),
+        body: JSON.stringify({
+          prompt,
+          model: selectedModel,
+          resolution: selectedResolution,
+          duration: selectedDuration,
+        }),
       });
 
       clearInterval(progressInterval);
@@ -162,9 +173,15 @@ export default function Home() {
                   </label>
                   <Select
                     value={selectedModel}
-                    onValueChange={(value) =>
-                      setSelectedModel(value as VideoModel)
-                    }
+                    onValueChange={(value) => {
+                      const newModel = value as VideoModel;
+                      setSelectedModel(newModel);
+                      const config = getModelConfig(newModel);
+                      if (config) {
+                        setSelectedResolution(config.resolution);
+                        setSelectedDuration(config.duration);
+                      }
+                    }}
                     disabled={isGenerating}
                   >
                     <SelectTrigger id="model">
@@ -173,19 +190,91 @@ export default function Home() {
                     <SelectContent>
                       {AVAILABLE_MODELS.map((model) => (
                         <SelectItem key={model.id} value={model.id}>
-                          <div className="flex items-center gap-2">
-                            <span>{model.badge}</span>
-                            <div>
-                              <span className="font-medium">{model.name}</span>
-                              <span className="text-xs text-muted-foreground ml-2">
-                                {model.description}
-                              </span>
+                          <div className="flex items-center justify-between gap-3 w-full">
+                            <div className="flex items-center gap-2">
+                              <span>{model.badge}</span>
+                              <div>
+                                <span className="font-medium">
+                                  {model.name}
+                                </span>
+                                <span className="text-xs text-muted-foreground ml-2">
+                                  {model.resolution} • {model.duration}s
+                                </span>
+                              </div>
                             </div>
+                            <span className="text-xs font-semibold text-green-600 dark:text-green-400">
+                              ${model.price.toFixed(2)}
+                            </span>
                           </div>
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label htmlFor="resolution" className="text-sm font-medium">
+                      Resolution
+                    </label>
+                    <Select
+                      value={selectedResolution}
+                      onValueChange={setSelectedResolution}
+                      disabled={isGenerating}
+                    >
+                      <SelectTrigger id="resolution">
+                        <SelectValue placeholder="Select resolution" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {getModelConfig(selectedModel)?.resolutionOptions.map(
+                          (res) => (
+                            <SelectItem key={res} value={res}>
+                              {res}
+                            </SelectItem>
+                          )
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label htmlFor="duration" className="text-sm font-medium">
+                      Duration
+                    </label>
+                    <Select
+                      value={selectedDuration.toString()}
+                      onValueChange={(value) =>
+                        setSelectedDuration(parseInt(value))
+                      }
+                      disabled={isGenerating}
+                    >
+                      <SelectTrigger id="duration">
+                        <SelectValue placeholder="Select duration" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {getModelConfig(selectedModel)?.durationOptions.map(
+                          (dur) => (
+                            <SelectItem key={dur} value={dur.toString()}>
+                              {dur}s
+                            </SelectItem>
+                          )
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-lg border">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium text-muted-foreground">
+                      Estimated Cost:
+                    </span>
+                    <span className="text-lg font-bold text-green-600 dark:text-green-400">
+                      $
+                      {getModelConfig(selectedModel)?.price.toFixed(2) ||
+                        "0.00"}
+                    </span>
+                  </div>
                 </div>
                 <div className="space-y-2">
                   <label htmlFor="prompt" className="text-sm font-medium">

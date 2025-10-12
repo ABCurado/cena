@@ -6,10 +6,11 @@ This document provides context and guidelines for Large Language Models (LLMs) w
 
 **Cena** is a Next.js application that:
 
-1. Generates videos using multiple AI models (Veo3, OpenAI Sora, RunwayML Gen-4) based on text prompts
-2. Automatically uploads generated videos to Cloudflare R2
-3. Runs on Cloudflare Workers for global edge deployment
-4. Displays model information on video cards with badges
+1. Generates videos using 14+ AI models via Runware's unified API (Sora 2, Wan, KlingAI, Google Veo 3, MiniMax, Seedance, OmniHuman, Vidu, and more) based on text prompts
+2. Allows users to select model, resolution, and duration with transparent pricing
+3. Automatically uploads generated videos to Cloudflare R2
+4. Runs on Cloudflare Workers for global edge deployment
+5. Displays model information and pricing on video cards with badges
 
 ## Architecture
 
@@ -18,7 +19,7 @@ This document provides context and guidelines for Large Language Models (LLMs) w
 - **Frontend**: Next.js 15 + TypeScript + Tailwind CSS
 - **UI Components**: shadcn/ui (pre-built, customizable components)
 - **Backend**: Next.js API Routes
-- **APIs**: Veo3 (Google video generation), OpenAI Sora (OpenAI video generation), Cloudflare R2 (storage)
+- **APIs**: Runware (unified video generation API), Cloudflare R2 (storage)
 - **Database**: Cloudflare D1 (SQLite-compatible serverless database)
 - **Deployment**: Cloudflare Workers (via @cloudflare/next-on-pages)
 
@@ -35,9 +36,8 @@ app/
 
 lib/
 ├── services/
-│   ├── veo3.ts         # Veo3 API integration
-│   ├── openai.ts       # OpenAI Sora API integration
-│   ├── types.ts        # Shared types and model definitions
+│   ├── runware.ts      # Runware unified API integration
+│   ├── types.ts        # Shared types, model definitions, and pricing
 │   └── r2.ts           # Cloudflare R2 integration
 └── utils.ts            # Utility functions
 
@@ -57,9 +57,8 @@ database/
 
 All external API interactions are encapsulated in service modules:
 
-- `lib/services/veo3.ts` - Handles Veo3 API calls
-- `lib/services/openai.ts` - Handles OpenAI Sora API calls
-- `lib/services/types.ts` - Defines unified interfaces for all video generation services
+- `lib/services/runware.ts` - Handles Runware unified video generation API calls for all models
+- `lib/services/types.ts` - Defines model configurations, pricing, resolution/duration options, and unified interfaces
 - `lib/services/r2.ts` - Handles Cloudflare R2 storage operations
 
 Database schemas are in `database/` directory:
@@ -67,7 +66,7 @@ Database schemas are in `database/` directory:
 - `database/schema.sql` - D1 database schema for video history
 - `database/migrations/` - Database migrations for schema changes
 
-This keeps API routes clean and makes services reusable. All video generation services implement a unified interface defined in `types.ts`, making it easy to add new models in the future.
+This keeps API routes clean and makes the service reusable. The Runware service uses a single API to access 20+ AI models with consistent interfaces, making it easy to add new models as Runware adds them.
 
 ### 2. Type Safety
 
@@ -83,9 +82,8 @@ This keeps API routes clean and makes services reusable. All video generation se
 
 ### 4. Authentication
 
-- Cloudflare R2 uses S3-compatible access keys
-- Veo3 uses API key authentication
-- OpenAI uses Bearer token authentication
+- Cloudflare R2 uses bindings (no credentials needed)
+- Runware uses Bearer token authentication
 - Credentials are never hardcoded, always from environment variables
 
 ## UI/UX Guidelines
@@ -152,29 +150,60 @@ export async function POST(request: NextRequest) {
 
 ### Required Variables
 
-- `VEO3_API_KEY` - Veo3 API authentication (required for Veo3 model)
-- `OPENAI_API_KEY` - OpenAI API authentication (required for OpenAI Sora model)
-- `CF_R2_ACCOUNT_ID` - Cloudflare account ID
-- `CF_R2_ACCESS_KEY_ID` - R2 access key
-- `CF_R2_SECRET_ACCESS_KEY` - R2 secret key
-- `CF_R2_BUCKET_NAME` - R2 bucket name
+- `RUNWARE_API_KEY` - Runware API authentication (provides access to all 14+ models)
 
-### Model-Specific Requirements
+### Available Models via Runware
 
-Each AI model requires its own API key:
+Runware provides access to 14+ video generation models through a single API:
 
-- **Veo3**: Set `VEO3_API_KEY` from Google AI Studio
-- **OpenAI Sora**: Set `OPENAI_API_KEY` from OpenAI Platform
+**OpenAI Sora Models:**
 
-You only need to set API keys for the models you plan to use.
+- **Sora 2** (720p, 4-12s) - $0.80
+- **Sora 2 Pro** (720p/1080p, 4-12s) - $2.40
+- **Sora 2 Pro HD** (1080p, 4-12s) - $3.00
 
-### Authentication Setup
+**Wan Models:**
 
-R2 authentication uses simple access keys:
+- **Wan 2.5 Preview** (720p, 10s) - $0.50 - Text/image-to-video with native audio
+- **Wan 2.2 A14B** (480p-720p, 8s) - $0.40 - Cinematic MoE model
+
+**MiniMax Models:**
+
+- **MiniMax Hailuo 02** (768p/1080p, 6-10s) - $0.49-$0.56
+
+**Seedance Models:**
+
+- **Seedance 1.0 Lite** (1080p, 3-12s) - $0.143
+- **Seedance 1.0 Pro** (1080p, 3-12s) - $0.484
+
+**ByteDance Models:**
+
+- **OmniHuman-1** (720p, 5s) - $0.50 - High-fidelity human video from image + audio
+
+**Google Veo Models:**
+
+- **Google Veo 3 Fast** (1080p, 8s) - $0.80
+- **Google Veo 3 Fast + Audio** (1080p, 8s) - $1.20
+- **Google Veo 3** (720p, 8s) - $1.60
+
+**KlingAI Models:**
+
+- **KlingAI 2.5 Turbo Pro** (1080p, 5-10s) - $0.35
+- **KlingAI 2.1 Master** (1080p, 5-10s) - $0.924
+
+**Vidu Models:**
+
+- **Vidu Q1** (1080p, 5s) - $0.22 - Built-in audio generation
+
+Users can select resolution and duration options for models that support multiple configurations.
+
+### Cloudflare Bindings
+
+R2 and D1 are accessed via Cloudflare bindings configured in `wrangler.jsonc`:
 
 ```bash
-# Get these from Cloudflare Dashboard > R2 > Manage R2 API Tokens
-# See R2_SETUP.md for detailed instructions
+# No environment variables needed for R2 or D1
+# Bindings are automatically injected by Cloudflare Workers
 ```
 
 ## Cloudflare Workers Deployment
@@ -204,25 +233,28 @@ npm run deploy        # Deploy to Cloudflare
 
 ### Modifying Video Generation
 
-For existing models:
+The Runware service handles all models through a unified API:
 
-1. Update the specific service file (`lib/services/veo3.ts` or `lib/services/openai.ts`)
-2. Update interfaces in `lib/services/types.ts` if changing the unified interface
-3. Update request schema in `app/api/generate-video/route.ts` if needed
-4. Update UI form in `app/page.tsx` if adding new parameters
+1. Update `lib/services/runware.ts` to modify API call behavior
+2. Update interfaces in `lib/services/types.ts` if changing request/response format
+3. Update request schema in `app/api/generate-video/route.ts` if adding new parameters
+4. Update UI form in `app/page.tsx` if adding new user-facing options
 
 ### Adding a New AI Model
 
-To add support for a new video generation model:
+When Runware adds new models to their API:
 
-1. **Create service file**: Add `lib/services/[model-name].ts`
-   - Implement the `VideoGenerateOptions` interface
-   - Return `VideoGenerationResult` with the model identifier
-2. **Update types**: Add the new model to `VideoModel` type in `lib/services/types.ts`
-3. **Update model list**: Add model info to `AVAILABLE_MODELS` in `lib/services/types.ts`
-4. **Update API route**: Add conditional logic in `app/api/generate-video/route.ts`
-5. **Add environment variable**: Document the new API key requirement
-6. **Update documentation**: Add the new model to `AGENTS.md`
+1. **Update types**: Add the new model to `VideoModel` type in `lib/services/types.ts`
+2. **Update model list**: Add model configuration to `AVAILABLE_MODELS` array including:
+   - Model ID and API identifier
+   - Display name and description
+   - Badge emoji
+   - Price per video
+   - Available resolution options
+   - Available duration options
+3. **Update documentation**: Add the new model to this file
+
+No service file changes needed - Runware handles all models through the same API!
 
 ### Changing Storage Behavior
 
