@@ -1,5 +1,5 @@
-import { generateRunwareVideo } from "@/lib/services/runware";
 import { VideoModel } from "@/lib/services/types";
+import { processVideoGeneration } from "@/lib/services/video-processor";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextRequest, NextResponse } from "next/server";
@@ -38,10 +38,13 @@ export async function POST(request: NextRequest) {
     const { prompt, model, resolution, duration, workspace_id } =
       requestSchema.parse(body);
 
-    console.log(`Generating video with ${model} model. Prompt:`, prompt);
+    console.log(
+      `Queueing video generation with ${model} model. Prompt:`,
+      prompt
+    );
 
     // Access Cloudflare bindings
-    const { env } = getCloudflareContext();
+    const { env, ctx } = getCloudflareContext();
     const r2Bucket = env.R2_BUCKET;
     const db = env.DB;
 
@@ -53,21 +56,31 @@ export async function POST(request: NextRequest) {
       throw new Error("Database not configured");
     }
 
-    // Generate video using Runware API
-    const result = await generateRunwareVideo({
-      prompt,
-      model,
-      resolution,
-      duration,
-      r2Bucket,
-    });
+    // Check concurrent task limit (max 5 per user)
+    const activeTasksResult = await db
+      .prepare(
+        `SELECT COUNT(*) as count FROM video_tasks 
+         WHERE user_id = ? AND status IN ("pending", "processing")`
+      )
+      .bind(userId)
+      .first();
 
-    console.log(
-      `Video generated successfully with ${model}:`,
-      result.r2Key || result.videoUrl
-    );
+    const activeCount = (activeTasksResult?.count as number) || 0;
+    if (activeCount >= 5) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "You have 5 videos currently generating. Please wait for one to complete before creating another.",
+        },
+        { status: 429 }
+      );
+    }
 
-    // Save to history in D1
+    // Generate unique task ID
+    const taskId = crypto.randomUUID();
+
+    // Get user display info
     const username =
       user.username ||
       user.firstName ||
@@ -75,46 +88,64 @@ export async function POST(request: NextRequest) {
       "Anonymous";
     const userAvatar = user.imageUrl;
 
+    // Create task record immediately
+    const now = Date.now();
     await db
       .prepare(
-        `INSERT INTO video_history (
+        `INSERT INTO video_tasks (
+          id,
           user_id,
-          username,
-          user_avatar,
           prompt,
-          video_url,
-          r2_key,
           model,
+          resolution,
+          duration,
+          status,
           workspace_id,
-          created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          created_at,
+          updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, "pending", ?, ?, ?)`
       )
       .bind(
+        taskId,
         userId,
-        username,
-        userAvatar,
         prompt,
-        result.videoUrl,
-        result.r2Key || "",
-        result.model,
+        model,
+        resolution || "1080p",
+        duration || 5,
         workspace_id || null,
-        Date.now()
+        now,
+        now
       )
       .run();
 
-    console.log("Saved to history");
+    console.log(`Task ${taskId} created with status: pending`);
 
-    // Return success response
+    // Process video generation in the background (non-blocking)
+    ctx.waitUntil(
+      processVideoGeneration({
+        taskId,
+        db,
+        r2Bucket,
+        prompt,
+        model,
+        resolution: resolution || "1080p",
+        duration: duration || 5,
+        userId,
+        username,
+        userAvatar,
+        workspaceId: workspace_id,
+      })
+    );
+
+    // Return immediately with task ID
     return NextResponse.json({
       success: true,
-      data: {
-        videoUrl: result.videoUrl,
-        r2Key: result.r2Key,
-        message: "Video generated and uploaded successfully",
-      },
+      taskId,
+      status: "pending",
+      message: "Video generation started",
     });
   } catch (error) {
-    console.error("Error generating video:", error);
+    console.error("Error creating video task:", error);
 
     if (error instanceof z.ZodError) {
       return NextResponse.json(
@@ -131,7 +162,9 @@ export async function POST(request: NextRequest) {
       {
         success: false,
         error:
-          error instanceof Error ? error.message : "Failed to generate video",
+          error instanceof Error
+            ? error.message
+            : "Failed to create video task",
       },
       { status: 500 }
     );

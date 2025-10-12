@@ -6,6 +6,31 @@
 export type R2Bucket = any;
 
 /**
+ * Video generation task status
+ */
+export type VideoTaskStatus = "pending" | "processing" | "completed" | "failed";
+
+/**
+ * Video generation task
+ */
+export interface VideoTask {
+  id: string;
+  user_id: string;
+  prompt: string;
+  model: string;
+  resolution: string;
+  duration: number;
+  status: VideoTaskStatus;
+  error_message?: string | null;
+  video_url?: string | null;
+  r2_key?: string | null;
+  workspace_id?: number | null;
+  created_at: number;
+  updated_at: number;
+  completed_at?: number | null;
+}
+
+/**
  * Supported AI models for video generation via Runware
  */
 export type VideoModel =

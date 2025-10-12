@@ -1,5 +1,6 @@
 "use client";
 
+import { PendingVideos } from "@/components/PendingVideos";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -8,7 +9,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
 import {
   Select,
   SelectContent,
@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { VideoHistory } from "@/components/VideoHistory";
+import { usePendingVideos } from "@/hooks/use-pending-videos";
 import { useToast } from "@/hooks/use-toast";
 import {
   AVAILABLE_MODELS,
@@ -25,19 +26,59 @@ import {
   getModelConfig,
 } from "@/lib/services/types";
 import { SignedIn, SignedOut } from "@clerk/nextjs";
-import { Download, Loader2, UploadIcon, VideoIcon } from "lucide-react";
-import { useState } from "react";
+import { Loader2, VideoIcon } from "lucide-react";
+import { useEffect, useState } from "react";
 
 export default function Home() {
   const [prompt, setPrompt] = useState("");
   const [selectedModel, setSelectedModel] = useState<VideoModel>("vidu-q1");
   const [selectedResolution, setSelectedResolution] = useState<string>("1080p");
   const [selectedDuration, setSelectedDuration] = useState<number>(5);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [videoUrl, setVideoUrl] = useState<string | null>(null);
-  const [r2Key, setR2Key] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingTaskIds, setPendingTaskIds] = useState<string[]>([]);
+  const [videoHistoryKey, setVideoHistoryKey] = useState(0); // For refreshing VideoHistory
   const { toast } = useToast();
+
+  // Use pending videos hook for polling
+  const { tasks, completedIds, failedIds } = usePendingVideos({
+    taskIds: pendingTaskIds,
+    onTaskComplete: () => {
+      // Refresh video history when a task completes
+      setVideoHistoryKey((prev) => prev + 1);
+    },
+  });
+
+  // Load active tasks on mount
+  useEffect(() => {
+    const loadActiveTasks = async () => {
+      try {
+        const response = await fetch("/api/user-tasks");
+        if (response.ok) {
+          const data = (await response.json()) as {
+            success: boolean;
+            tasks: Array<{ id: string }>;
+          };
+          const activeTaskIds = data.tasks.map((task) => task.id);
+          setPendingTaskIds(activeTaskIds);
+        }
+      } catch (error) {
+        console.error("Failed to load active tasks:", error);
+      }
+    };
+
+    loadActiveTasks();
+  }, []);
+
+  // Remove completed/failed tasks from pending list
+  useEffect(() => {
+    if (completedIds.length > 0 || failedIds.length > 0) {
+      setPendingTaskIds((prev) =>
+        prev.filter(
+          (id) => !completedIds.includes(id) && !failedIds.includes(id)
+        )
+      );
+    }
+  }, [completedIds, failedIds]);
 
   const handleGenerate = async () => {
     if (!prompt.trim()) {
@@ -49,17 +90,9 @@ export default function Home() {
       return;
     }
 
-    setIsGenerating(true);
-    setProgress(0);
-    setVideoUrl(null);
-    setR2Key(null);
+    setIsSubmitting(true);
 
     try {
-      // Simulate progress while generating
-      const progressInterval = setInterval(() => {
-        setProgress((prev) => Math.min(prev + 10, 90));
-      }, 500);
-
       // Call video generation API with selected model, resolution, and duration
       const response = await fetch("/api/generate-video", {
         method: "POST",
@@ -74,62 +107,38 @@ export default function Home() {
         }),
       });
 
-      clearInterval(progressInterval);
-
       if (!response.ok) {
         const errorData = (await response.json()) as { error?: string };
-        throw new Error(errorData.error || "Failed to generate video");
+        throw new Error(errorData.error || "Failed to start video generation");
       }
 
       const data = (await response.json()) as {
         success: boolean;
-        data: { videoUrl: string; r2Key: string | null };
+        taskId: string;
+        status: string;
       };
-      setProgress(100);
-      setVideoUrl(data.data.videoUrl);
-      setR2Key(data.data.r2Key);
+
+      // Add task ID to pending list
+      setPendingTaskIds((prev) => [...prev, data.taskId]);
+
+      // Clear prompt for next video
+      setPrompt("");
 
       toast({
-        title: "Success!",
-        description: "Video generated and saved to Cloudflare R2",
+        title: "Video queued! 🎬",
+        description:
+          "Your video is being generated. You can continue creating more videos.",
+        duration: 4000,
       });
     } catch (error) {
       toast({
         title: "Error",
         description:
-          error instanceof Error ? error.message : "Failed to generate video",
+          error instanceof Error ? error.message : "Failed to queue video",
         variant: "destructive",
       });
     } finally {
-      setIsGenerating(false);
-    }
-  };
-
-  const handleDownload = async () => {
-    if (!videoUrl) return;
-
-    try {
-      const response = await fetch(videoUrl);
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `veo3-video-${Date.now()}.mp4`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
-
-      toast({
-        title: "Download started",
-        description: "Your video is being downloaded",
-      });
-    } catch (error) {
-      toast({
-        title: "Download failed",
-        description: "Could not download the video",
-        variant: "destructive",
-      });
+      setIsSubmitting(false);
     }
   };
 
@@ -182,7 +191,7 @@ export default function Home() {
                         setSelectedDuration(config.duration);
                       }
                     }}
-                    disabled={isGenerating}
+                    disabled={isSubmitting}
                   >
                     <SelectTrigger id="model">
                       <SelectValue placeholder="Select a model" />
@@ -220,7 +229,7 @@ export default function Home() {
                     <Select
                       value={selectedResolution}
                       onValueChange={setSelectedResolution}
-                      disabled={isGenerating}
+                      disabled={isSubmitting}
                     >
                       <SelectTrigger id="resolution">
                         <SelectValue placeholder="Select resolution" />
@@ -246,7 +255,7 @@ export default function Home() {
                       onValueChange={(value) =>
                         setSelectedDuration(parseInt(value))
                       }
-                      disabled={isGenerating}
+                      disabled={isSubmitting}
                     >
                       <SelectTrigger id="duration">
                         <SelectValue placeholder="Select duration" />
@@ -286,7 +295,7 @@ export default function Home() {
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
                     className="min-h-[120px] resize-none"
-                    disabled={isGenerating}
+                    disabled={isSubmitting}
                   />
                 </div>
               </SignedIn>
@@ -309,77 +318,17 @@ export default function Home() {
                 </div>
               </SignedOut>
 
-              {isGenerating && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">
-                      Generating video...
-                    </span>
-                    <span className="font-medium">{progress}%</span>
-                  </div>
-                  <Progress value={progress} className="h-2" />
-                </div>
-              )}
-
-              {videoUrl && (
-                <div className="space-y-4">
-                  {/* Video Player */}
-                  <div className="rounded-lg overflow-hidden border bg-black">
-                    <video
-                      controls
-                      className="w-full"
-                      src={videoUrl}
-                      preload="metadata"
-                    >
-                      Your browser does not support the video tag.
-                    </video>
-                  </div>
-
-                  {/* Video Info */}
-                  <div className="rounded-lg border bg-slate-50 dark:bg-slate-900 p-4 space-y-3">
-                    <div className="flex items-center gap-2 text-sm font-medium text-green-600 dark:text-green-400">
-                      <UploadIcon className="h-4 w-4" />
-                      Saved to Cloudflare R2
-                    </div>
-                    {r2Key && (
-                      <p className="text-xs text-muted-foreground font-mono">
-                        {r2Key}
-                      </p>
-                    )}
-                    <div className="flex gap-2">
-                      <Button
-                        onClick={handleDownload}
-                        variant="outline"
-                        size="sm"
-                        className="flex-1"
-                      >
-                        <Download className="mr-2 h-4 w-4" />
-                        Download
-                      </Button>
-                      <Button
-                        onClick={() => window.open(videoUrl, "_blank")}
-                        variant="outline"
-                        size="sm"
-                        className="flex-1"
-                      >
-                        Open in New Tab
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
               <SignedIn>
                 <Button
                   onClick={handleGenerate}
-                  disabled={isGenerating}
+                  disabled={isSubmitting}
                   className="w-full h-12 text-base"
                   size="lg"
                 >
-                  {isGenerating ? (
+                  {isSubmitting ? (
                     <>
                       <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                      Generating...
+                      Queueing...
                     </>
                   ) : (
                     <>
@@ -402,8 +351,15 @@ export default function Home() {
             </CardContent>
           </Card>
 
+          {/* Pending Videos */}
+          <PendingVideos
+            tasks={tasks}
+            completedIds={completedIds}
+            failedIds={failedIds}
+          />
+
           {/* Video History */}
-          <VideoHistory />
+          <VideoHistory key={videoHistoryKey} />
         </div>
       </div>
     </main>
