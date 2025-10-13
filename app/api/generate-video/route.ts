@@ -10,6 +10,7 @@ const requestSchema = z.object({
   resolution: z.string().optional(),
   duration: z.number().optional(),
   workspace_id: z.number().optional(),
+  image_ids: z.array(z.number()).optional(), // IDs of workspace images to use as first frame
 });
 
 export async function POST(request: NextRequest) {
@@ -34,7 +35,7 @@ export async function POST(request: NextRequest) {
 
     // Parse and validate request body
     const body = await request.json();
-    const { prompt, model, resolution, duration, workspace_id } =
+    const { prompt, model, resolution, duration, workspace_id, image_ids } =
       requestSchema.parse(body);
 
     console.log(
@@ -74,6 +75,25 @@ export async function POST(request: NextRequest) {
         },
         { status: 429 }
       );
+    }
+
+    // Fetch R2 keys for selected images (if any)
+    let imageR2Keys: string[] = [];
+    if (image_ids && image_ids.length > 0) {
+      const placeholders = image_ids.map(() => "?").join(",");
+      const imagesResult = await db
+        .prepare(
+          `SELECT r2_key FROM workspace_images WHERE id IN (${placeholders})`
+        )
+        .bind(...image_ids)
+        .all();
+
+      if (imagesResult.results) {
+        imageR2Keys = imagesResult.results.map((row) => row.r2_key as string);
+        console.log(
+          `Selected ${imageR2Keys.length} image(s) for image-to-video generation`
+        );
+      }
     }
 
     // Generate unique task ID
@@ -130,6 +150,7 @@ export async function POST(request: NextRequest) {
       resolution: resolution || "1080p",
       duration: duration || 5,
       workspaceId: workspace_id,
+      imageR2Keys: imageR2Keys.length > 0 ? imageR2Keys : undefined,
     });
 
     console.log(`Task ${taskId} sent to queue for processing`);

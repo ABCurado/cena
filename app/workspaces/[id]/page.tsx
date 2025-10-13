@@ -142,6 +142,7 @@ export default function WorkspaceDetailPage() {
           resolution: modelConfig?.resolution,
           duration: modelConfig?.duration,
           workspace_id: workspaceId,
+          image_ids: selectedImages.length > 0 ? selectedImages : undefined,
         }),
       });
 
@@ -239,24 +240,14 @@ export default function WorkspaceDetailPage() {
             />
           </Card>
 
-          <Card className="p-6 opacity-60 pointer-events-none">
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center justify-center z-10 bg-background/50 rounded">
-                <div className="text-center">
-                  <p className="text-lg font-semibold">Coming Soon</p>
-                  <p className="text-sm text-muted-foreground">
-                    Character image support
-                  </p>
-                </div>
-              </div>
-              <ImageLibrary
-                workspaceId={workspaceId}
-                images={workspace.images}
-                selectedImages={selectedImages}
-                onImageSelect={handleImageSelect}
-                onImagesChange={fetchWorkspace}
-              />
-            </div>
+          <Card className="p-6">
+            <ImageLibrary
+              workspaceId={workspaceId}
+              images={workspace.images}
+              selectedImages={selectedImages}
+              onImageSelect={handleImageSelect}
+              onImagesChange={fetchWorkspace}
+            />
           </Card>
         </div>
 

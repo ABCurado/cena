@@ -81,6 +81,7 @@ export interface VideoGenerateOptions {
   model: VideoModel;
   resolution?: string;
   duration?: number;
+  frameImageR2Keys?: string[]; // R2 keys of images to use as first frame
   r2Bucket?: R2Bucket;
   apiKey?: string; // Runware API key (for Cloudflare Workers)
 }
@@ -132,7 +133,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     description: "Higher-quality Sora 2 - 720p/1080p, 4-12s",
     badge: "⭐",
     price: 2.4,
-    resolution: "720p",
+    resolution: "1080p",
     duration: 8,
     resolutionOptions: ["720p", "1080p"],
     durationOptions: [4, 8, 12],

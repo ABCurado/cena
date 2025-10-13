@@ -22,6 +22,7 @@ interface VideoTaskMessage {
   resolution: string;
   duration: number;
   workspaceId?: number;
+  imageR2Keys?: string[]; // R2 keys of images to use as first frame
 }
 
 export default {
@@ -84,6 +85,7 @@ async function processVideoTask(
     resolution,
     duration,
     workspaceId,
+    imageR2Keys,
   } = task;
 
   console.log(
@@ -111,11 +113,19 @@ async function processVideoTask(
     console.log(
       `[Queue Consumer] Starting video generation for task ${taskId}...`
     );
+
+    if (imageR2Keys && imageR2Keys.length > 0) {
+      console.log(
+        `[Queue Consumer] Using ${imageR2Keys.length} image(s) for image-to-video generation`
+      );
+    }
+
     const result = await generateRunwareVideo({
       prompt,
       model,
       resolution,
       duration,
+      frameImageR2Keys: imageR2Keys,
       r2Bucket: env.R2_BUCKET,
       apiKey: env.RUNWARE_API_KEY, // Pass API key from Cloudflare Worker env
     });

@@ -6,11 +6,12 @@ This document provides context and guidelines for Large Language Models (LLMs) w
 
 **Cena** is a Next.js application that:
 
-1. Generates videos using 14+ AI models via Runware's unified API (Sora 2, Wan, KlingAI, Google Veo 3, MiniMax, Seedance, OmniHuman, Vidu, and more) based on text prompts
-2. Allows users to select model, resolution, and duration with transparent pricing
-3. Automatically uploads generated videos to Cloudflare R2
-4. Runs on Cloudflare Workers for global edge deployment
-5. Displays model information and pricing on video cards with badges
+1. Generates videos using 14+ AI models via Runware's unified API (Sora 2, Wan, KlingAI, Google Veo 3, MiniMax, Seedance, OmniHuman, Vidu, and more) based on text prompts and optional reference images
+2. Allows users to select model, resolution, and duration with transparent pricing (defaults to highest resolution)
+3. Supports image-to-video generation with uploaded reference images as first frame
+4. Automatically uploads generated videos to Cloudflare R2
+5. Runs on Cloudflare Workers for global edge deployment
+6. Displays model information and pricing on video cards with badges
 
 ## Architecture
 
@@ -239,6 +240,25 @@ The Runware service handles all models through a unified API:
 2. Update interfaces in `lib/services/types.ts` if changing request/response format
 3. Update request schema in `app/api/generate-video/route.ts` if adding new parameters
 4. Update UI form in `app/page.tsx` if adding new user-facing options
+
+### Image-to-Video Generation
+
+The app supports image-to-video generation using uploaded reference images:
+
+1. **Image Upload**: Users upload images via workspace image library
+2. **Image Selection**: Images are stored in R2 with metadata in D1 database
+3. **Image-to-Video**: Selected images are uploaded to Runware and used as first frame
+4. **Flow**:
+   - User uploads image to workspace → saved to R2
+   - User selects image(s) when generating video
+   - API fetches R2 keys from database using image IDs
+   - Worker uploads image URL to Runware to get UUID
+   - Runware generates video using image as first frame
+5. **Files involved**:
+   - `app/workspaces/[id]/page.tsx` - Image selection UI
+   - `app/api/generate-video/route.ts` - Accepts image_ids parameter
+   - `workers/video-processor.ts` - Passes imageR2Keys to video generation
+   - `lib/services/runware.ts` - Uploads images and adds frameImages parameter
 
 ### Adding a New AI Model
 

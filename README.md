@@ -5,8 +5,9 @@ A modern web application that generates videos using 14+ AI models via Runware's
 ## Features
 
 - 🎥 **14+ AI Models**: Access Sora 2, Wan, KlingAI, Google Veo 3, MiniMax, Seedance, OmniHuman, Vidu, and more through a single API
+- 🖼️ **Image-to-Video**: Upload reference images and use them as first frame for video generation
 - 🔄 **Model Selection UI**: Easy-to-use dropdown showing all models with pricing
-- ⚙️ **Configurable Options**: Select resolution and duration for each generation
+- ⚙️ **Configurable Options**: Select resolution and duration for each generation (defaults to highest resolution)
 - 💰 **Transparent Pricing**: See the cost before generating (prices from $0.143 to $3.20)
 - 🏷️ **Model Badges**: See which AI model generated each video in the history feed
 - ☁️ **Cloud Storage**: Automatically save generated videos to Cloudflare R2
@@ -181,15 +182,17 @@ cena/
 ## How It Works
 
 1. **Model Selection**: User selects from 20+ AI models with transparent pricing
-2. **Configuration**: User selects resolution and duration options for their chosen model
-3. **User Input**: User enters a video prompt in the UI
-4. **Video Generation**: Request sent to Runware API via `/api/generate-video`
-5. **Processing**: Worker polls Runware API until video is ready (typically 1-5 minutes)
-6. **Download**: Worker downloads generated video from Runware
-7. **Upload to R2**: Video automatically uploaded to Cloudflare R2 bucket
-8. **Save to D1**: Generation details (user, prompt, model, resolution, duration, timestamp) saved to D1 database
-9. **Display**: Video player shown in UI with model badge + public history feed below
-10. **Serve Video**: Videos served through `/api/video/[key]` endpoint
+2. **Configuration**: User selects resolution (defaults to highest) and duration options for their chosen model
+3. **Optional Image Upload**: User can upload reference images to workspace and select them as first frame
+4. **User Input**: User enters a video prompt in the UI
+5. **Video Generation**: Request sent to Runware API via `/api/generate-video` (with optional image references)
+6. **Image Processing** (if images selected): Worker uploads images to Runware to get UUIDs for frameImages parameter
+7. **Processing**: Worker polls Runware API until video is ready (typically 1-5 minutes)
+8. **Download**: Worker downloads generated video from Runware
+9. **Upload to R2**: Video automatically uploaded to Cloudflare R2 bucket
+10. **Save to D1**: Generation details (user, prompt, model, resolution, duration, timestamp) saved to D1 database
+11. **Display**: Video player shown in UI with model badge + public history feed below
+12. **Serve Video**: Videos served through `/api/video/[key]` endpoint
 
 ## Environment Variables
 

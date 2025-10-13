@@ -45,3 +45,4 @@ export function WorkspaceCard({ workspace }: WorkspaceCardProps) {
     </Link>
   );
 }
+

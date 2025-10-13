@@ -29,30 +29,35 @@ export async function GET(
       return NextResponse.json({ error: "Video not found" }, { status: 404 });
     }
 
-    console.log(`[Video Serve] Serving video: ${key}, size: ${object.size} bytes`);
+    console.log(
+      `[Video Serve] Serving video: ${key}, size: ${object.size} bytes`
+    );
 
     // Determine content type based on file extension
-    const contentType = key.toLowerCase().endsWith('.mp4') 
-      ? 'video/mp4' 
-      : object.httpMetadata?.contentType || 'application/octet-stream';
+    const contentType = key.toLowerCase().endsWith(".mp4")
+      ? "video/mp4"
+      : object.httpMetadata?.contentType || "application/octet-stream";
 
     // Handle range requests for video streaming
     const range = request.headers.get("range");
-    
+
     if (range) {
       // Parse range header
       const parts = range.replace(/bytes=/, "").split("-");
       const start = parseInt(parts[0], 10);
       const end = parts[1] ? parseInt(parts[1], 10) : object.size - 1;
-      const chunksize = (end - start) + 1;
+      const chunksize = end - start + 1;
 
       // Get the range from R2
       const rangeObject = await r2Bucket.get(key, {
-        range: { offset: start, length: chunksize }
+        range: { offset: start, length: chunksize },
       });
 
       if (!rangeObject) {
-        return NextResponse.json({ error: "Range not satisfiable" }, { status: 416 });
+        return NextResponse.json(
+          { error: "Range not satisfiable" },
+          { status: 416 }
+        );
       }
 
       return new NextResponse(rangeObject.body, {
@@ -79,9 +84,9 @@ export async function GET(
   } catch (error) {
     console.error("[Video Serve] Error serving video:", error);
     return NextResponse.json(
-      { 
+      {
         error: "Failed to serve video",
-        details: error instanceof Error ? error.message : "Unknown error"
+        details: error instanceof Error ? error.message : "Unknown error",
       },
       { status: 500 }
     );

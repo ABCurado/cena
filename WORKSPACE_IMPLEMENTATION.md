@@ -281,3 +281,4 @@ npx wrangler d1 migrations apply cena-history
 ## All Done! 🎉
 
 The workspace film project management system is fully implemented and ready to use. Run the database migration and start creating film projects!
+

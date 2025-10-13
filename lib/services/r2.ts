@@ -32,7 +32,7 @@ export interface R2UploadResult {
 export function getPublicUrl(key: string): string {
   // For development, you can enable the r2.dev subdomain in R2 settings
   // Then return: `https://pub-XXXXX.r2.dev/${key}`
-  
+
   // For now, use the API proxy
   return `/api/video/${encodeURIComponent(key)}`;
 }

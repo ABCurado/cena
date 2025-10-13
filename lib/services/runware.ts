@@ -21,6 +21,18 @@ interface RunwareVideoRequest {
   duration?: number;
   seed?: number;
   numberResults?: number;
+  outputQuality?: number;
+  frameImages?: Array<{
+    inputImage: string; // Runware image UUID
+    frame: "first" | "last";
+  }>;
+}
+
+interface RunwareImageUploadRequest {
+  taskType: "imageUpload";
+  taskUUID: string;
+  uploadMethod: "URL";
+  uploadURL: string;
 }
 
 interface RunwareApiResponse {
@@ -32,13 +44,114 @@ interface RunwareApiResponse {
   }>;
 }
 
+/**
+ * Determines if an error from Runware API is permanent and should not be retried
+ */
+function isPermanentError(error: {
+  code: string;
+  message: string;
+  [key: string]: any;
+}): boolean {
+  const { code, message } = error;
+  const messageLower = message.toLowerCase();
+
+  // Content moderation errors - permanent
+  if (
+    messageLower.includes("content") ||
+    messageLower.includes("moderation") ||
+    messageLower.includes("flagged") ||
+    messageLower.includes("rejected") ||
+    messageLower.includes("inappropriate") ||
+    messageLower.includes("violation")
+  ) {
+    return true;
+  }
+
+  // Invalid parameter errors - permanent
+  const permanentCodes = [
+    "unsupportedDuration",
+    "invalidParameter",
+    "unsupportedResolution",
+    "unsupportedModel",
+    "invalidInput",
+    "providerError",
+    "timeoutProvider",
+  ];
+
+  if (permanentCodes.includes(code)) {
+    return true;
+  }
+
+  // Generic provider errors - permanent
+  if (
+    code.toLowerCase().includes("error") &&
+    !code.toLowerCase().includes("timeout")
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
 interface RunwareTaskResponse {
   taskUUID: string;
   taskType: string;
   status?: "queued" | "processing" | "success" | "failed";
   videoURL?: string;
+  imageUUID?: string; // For image upload responses
   cost?: number;
   error?: string;
+}
+
+/**
+ * Upload an image to Runware and get a UUID for use in video generation
+ */
+async function uploadImageToRunware(
+  imageUrl: string,
+  apiKey: string
+): Promise<string> {
+  try {
+    console.log(`Uploading image to Runware: ${imageUrl}`);
+
+    const taskUUID = randomUUID();
+    const requestBody: RunwareImageUploadRequest = {
+      taskType: "imageUpload",
+      taskUUID: taskUUID,
+      uploadMethod: "URL",
+      uploadURL: imageUrl,
+    };
+
+    const response = await fetch("https://api.runware.ai/v1", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify([requestBody]),
+    });
+
+    const responseData = (await response.json()) as RunwareApiResponse;
+
+    if (!response.ok || responseData.errors?.length) {
+      const errorMessage = responseData.errors?.[0]?.message || "Unknown error";
+      throw new Error(`Failed to upload image to Runware: ${errorMessage}`);
+    }
+
+    if (!responseData.data || responseData.data.length === 0) {
+      throw new Error("No data received from image upload");
+    }
+
+    const uploadData = responseData.data[0];
+    if (!uploadData.imageUUID) {
+      throw new Error("No image UUID received from Runware");
+    }
+
+    console.log(`✅ Image uploaded to Runware: ${uploadData.imageUUID}`);
+    return uploadData.imageUUID;
+  } catch (error) {
+    console.error("Error uploading image to Runware:", error);
+    throw error;
+  }
 }
 
 /**
@@ -47,7 +160,15 @@ interface RunwareTaskResponse {
 export async function generateRunwareVideo(
   options: VideoGenerateOptions
 ): Promise<VideoGenerationResult> {
-  const { prompt, model, resolution, duration, r2Bucket, apiKey } = options;
+  const {
+    prompt,
+    model,
+    resolution,
+    duration,
+    frameImageR2Keys,
+    r2Bucket,
+    apiKey,
+  } = options;
 
   // Support both passed apiKey and process.env for backwards compatibility
   const runwareApiKey = apiKey || process.env.RUNWARE_API_KEY;
@@ -61,6 +182,44 @@ export async function generateRunwareVideo(
     console.log(
       `Starting video generation with Runware (${model}, ${resolution}, ${duration}s)...`
     );
+
+    // Upload images to Runware if provided
+    let frameImages:
+      | Array<{ inputImage: string; frame: "first" | "last" }>
+      | undefined;
+    if (frameImageR2Keys && frameImageR2Keys.length > 0 && r2Bucket) {
+      console.log(
+        `Uploading ${frameImageR2Keys.length} reference image(s) to Runware...`
+      );
+      frameImages = [];
+
+      for (const r2Key of frameImageR2Keys) {
+        // Get R2 object and generate public URL
+        const r2Object = await r2Bucket.get(r2Key);
+        if (!r2Object) {
+          console.warn(`Image not found in R2: ${r2Key}`);
+          continue;
+        }
+
+        // R2 public URL format
+        const imageUrl = `https://pub-dfe4f9e95bc64a49b108a3b44e4cdd2b.r2.dev/${r2Key}`;
+
+        // Upload to Runware and get UUID
+        const imageUUID = await uploadImageToRunware(imageUrl, runwareApiKey);
+
+        // Use as first frame (supporting only first frame for now)
+        frameImages.push({
+          inputImage: imageUUID,
+          frame: "first",
+        });
+      }
+
+      if (frameImages.length > 0) {
+        console.log(
+          `✅ Uploaded ${frameImages.length} image(s) to Runware for image-to-video`
+        );
+      }
+    }
 
     // Generate a valid UUIDv4
     const taskUUID = randomUUID();
@@ -110,6 +269,8 @@ export async function generateRunwareVideo(
       height: height,
       duration: duration,
       numberResults: 1,
+      outputQuality: 99,
+      ...(frameImages && frameImages.length > 0 && { frameImages }),
     };
 
     console.log("Creating video inference task...");
@@ -178,11 +339,30 @@ export async function generateRunwareVideo(
       const statusResponseData =
         (await statusResponse.json()) as RunwareApiResponse;
 
-      if (!statusResponse.ok || statusResponseData.errors?.length) {
+      // Check for errors in the response
+      if (statusResponseData.errors?.length) {
+        const error = statusResponseData.errors[0];
+
+        // Check if this is a permanent error that should not be retried
+        if (isPermanentError(error)) {
+          console.error(
+            `Permanent error detected (${error.code}): ${error.message}`
+          );
+          throw new Error(error.message);
+        }
+
+        // For transient errors, log and continue polling
         console.warn(
-          `Failed to check status: ${
-            statusResponseData.errors?.[0]?.message || statusResponse.statusText
-          }`
+          `Transient error (${error.code}): ${error.message} - will retry`
+        );
+        attempts++;
+        continue;
+      }
+
+      // Handle HTTP errors without detailed error response
+      if (!statusResponse.ok) {
+        console.warn(
+          `Failed to check status: ${statusResponse.statusText} - will retry`
         );
         attempts++;
         continue;

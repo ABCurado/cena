@@ -48,3 +48,4 @@ ALTER TABLE video_history ADD COLUMN workspace_id INTEGER REFERENCES workspaces(
 
 CREATE INDEX IF NOT EXISTS idx_video_history_workspace ON video_history(workspace_id);
 
+

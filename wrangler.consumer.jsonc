@@ -6,14 +6,16 @@
   "r2_buckets": [
     {
       "binding": "R2_BUCKET",
-      "bucket_name": "cena-videos"
+      "bucket_name": "cena-videos",
+      "preview_bucket_name": "cena-videos"
     }
   ],
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "cena-history",
-      "database_id": "b19e016c-4807-450e-81e1-14c2a7078e3c"
+      "database_id": "b19e016c-4807-450e-81e1-14c2a7078e3c",
+      "preview_database_id": "b19e016c-4807-450e-81e1-14c2a7078e3c"
     }
   ],
   "queues": {
