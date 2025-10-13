@@ -37,7 +37,6 @@ export type VideoModel =
   // OpenAI Sora models
   | "sora-2"
   | "sora-2-pro-720p"
-  | "sora-2-pro-1080p"
   // Wan models
   | "wan-2.5-preview"
   | "wan-2.2-a14b"
@@ -83,6 +82,7 @@ export interface VideoGenerateOptions {
   resolution?: string;
   duration?: number;
   r2Bucket?: R2Bucket;
+  apiKey?: string; // Runware API key (for Cloudflare Workers)
 }
 
 /**
@@ -133,18 +133,6 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     badge: "⭐",
     price: 2.4,
     resolution: "720p",
-    duration: 8,
-    resolutionOptions: ["720p", "1080p"],
-    durationOptions: [4, 8, 12],
-  },
-  {
-    id: "sora-2-pro-1080p",
-    apiModel: "openai:3@2",
-    name: "Sora 2 Pro HD",
-    description: "Higher-quality Sora 2 - 1080p, 4-12s",
-    badge: "⭐",
-    price: 3.0,
-    resolution: "1080p",
     duration: 8,
     resolutionOptions: ["720p", "1080p"],
     durationOptions: [4, 8, 12],

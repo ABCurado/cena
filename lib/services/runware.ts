@@ -47,11 +47,14 @@ interface RunwareTaskResponse {
 export async function generateRunwareVideo(
   options: VideoGenerateOptions
 ): Promise<VideoGenerationResult> {
-  const { prompt, model, resolution, duration, r2Bucket } = options;
+  const { prompt, model, resolution, duration, r2Bucket, apiKey } = options;
 
-  const apiKey = process.env.RUNWARE_API_KEY;
-  if (!apiKey) {
-    throw new Error("RUNWARE_API_KEY environment variable is not set");
+  // Support both passed apiKey and process.env for backwards compatibility
+  const runwareApiKey = apiKey || process.env.RUNWARE_API_KEY;
+  if (!runwareApiKey) {
+    throw new Error(
+      "RUNWARE_API_KEY is required (pass as option or set in environment)"
+    );
   }
 
   try {
@@ -116,7 +119,7 @@ export async function generateRunwareVideo(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
+        Authorization: `Bearer ${runwareApiKey}`,
       },
       body: JSON.stringify([requestBody]), // Runware API expects an array
     });
@@ -167,7 +170,7 @@ export async function generateRunwareVideo(
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`,
+          Authorization: `Bearer ${runwareApiKey}`,
         },
         body: JSON.stringify([getResponseRequest]),
       });

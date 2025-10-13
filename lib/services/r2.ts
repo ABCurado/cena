@@ -23,6 +23,21 @@ export interface R2UploadResult {
 }
 
 /**
+ * Get public URL for an R2 object
+ * For now, returns the API proxy URL. In production, you should:
+ * 1. Enable R2 public bucket (r2.dev domain) for development
+ * 2. Configure custom domain for production
+ * 3. Use S3-compatible presigned URLs for secure access
+ */
+export function getPublicUrl(key: string): string {
+  // For development, you can enable the r2.dev subdomain in R2 settings
+  // Then return: `https://pub-XXXXX.r2.dev/${key}`
+  
+  // For now, use the API proxy
+  return `/api/video/${encodeURIComponent(key)}`;
+}
+
+/**
  * Upload a video to Cloudflare R2
  * This uses the R2 bucket binding available in the Cloudflare Worker runtime
  */

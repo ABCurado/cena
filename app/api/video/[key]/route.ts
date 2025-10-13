@@ -7,12 +7,14 @@ export async function GET(
 ) {
   try {
     const { key } = await context.params;
+    console.log(`[Video Serve] Fetching video: ${key}`);
 
     // Get R2 bucket using the official OpenNext method
     const { env } = getCloudflareContext();
     const r2Bucket = env.R2_BUCKET;
 
     if (!r2Bucket) {
+      console.error("[Video Serve] R2 bucket not configured");
       return NextResponse.json(
         { error: "R2 bucket not configured" },
         { status: 500 }
@@ -23,21 +25,64 @@ export async function GET(
     const object = await r2Bucket.get(key);
 
     if (!object) {
+      console.log(`[Video Serve] Video not found: ${key}`);
       return NextResponse.json({ error: "Video not found" }, { status: 404 });
     }
 
-    // Stream the video
+    console.log(`[Video Serve] Serving video: ${key}, size: ${object.size} bytes`);
+
+    // Determine content type based on file extension
+    const contentType = key.toLowerCase().endsWith('.mp4') 
+      ? 'video/mp4' 
+      : object.httpMetadata?.contentType || 'application/octet-stream';
+
+    // Handle range requests for video streaming
+    const range = request.headers.get("range");
+    
+    if (range) {
+      // Parse range header
+      const parts = range.replace(/bytes=/, "").split("-");
+      const start = parseInt(parts[0], 10);
+      const end = parts[1] ? parseInt(parts[1], 10) : object.size - 1;
+      const chunksize = (end - start) + 1;
+
+      // Get the range from R2
+      const rangeObject = await r2Bucket.get(key, {
+        range: { offset: start, length: chunksize }
+      });
+
+      if (!rangeObject) {
+        return NextResponse.json({ error: "Range not satisfiable" }, { status: 416 });
+      }
+
+      return new NextResponse(rangeObject.body, {
+        status: 206,
+        headers: {
+          "Content-Range": `bytes ${start}-${end}/${object.size}`,
+          "Accept-Ranges": "bytes",
+          "Content-Length": chunksize.toString(),
+          "Content-Type": contentType,
+          "Cache-Control": "public, max-age=31536000, immutable",
+        },
+      });
+    }
+
+    // Full file response
     return new NextResponse(object.body, {
       headers: {
-        "Content-Type": "video/mp4",
+        "Content-Type": contentType,
         "Content-Length": object.size.toString(),
-        "Cache-Control": "public, max-age=31536000",
+        "Accept-Ranges": "bytes",
+        "Cache-Control": "public, max-age=31536000, immutable",
       },
     });
   } catch (error) {
-    console.error("Error serving video:", error);
+    console.error("[Video Serve] Error serving video:", error);
     return NextResponse.json(
-      { error: "Failed to serve video" },
+      { 
+        error: "Failed to serve video",
+        details: error instanceof Error ? error.message : "Unknown error"
+      },
       { status: 500 }
     );
   }

@@ -21,6 +21,14 @@
       "migrations_dir": "database/migrations"
     }
   ],
+  "queues": {
+    "producers": [
+      {
+        "binding": "VIDEO_QUEUE",
+        "queue": "cena-video-generation"
+      }
+    ]
+  },
   "observability": {
     "logs": {
       "enabled": true

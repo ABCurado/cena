@@ -48,7 +48,10 @@ export function usePendingVideos(
           );
         }
 
-        const data = await response.json();
+        const data = (await response.json()) as {
+          success: boolean;
+          task: VideoTask;
+        };
         console.log(`[Polling] Task ${taskId} data:`, data.task);
         return data.task;
       } catch (error) {

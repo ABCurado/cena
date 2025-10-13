@@ -1,5 +1,4 @@
 import { VideoModel } from "@/lib/services/types";
-import { processVideoGeneration } from "@/lib/services/video-processor";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextRequest, NextResponse } from "next/server";
@@ -44,16 +43,16 @@ export async function POST(request: NextRequest) {
     );
 
     // Access Cloudflare bindings
-    const { env, ctx } = getCloudflareContext();
-    const r2Bucket = env.R2_BUCKET;
+    const { env } = getCloudflareContext();
     const db = env.DB;
-
-    if (!r2Bucket) {
-      throw new Error("R2 storage not configured");
-    }
+    const videoQueue = env.VIDEO_QUEUE;
 
     if (!db) {
       throw new Error("Database not configured");
+    }
+
+    if (!videoQueue) {
+      throw new Error("Video queue not configured");
     }
 
     // Check concurrent task limit (max 5 per user)
@@ -120,29 +119,27 @@ export async function POST(request: NextRequest) {
 
     console.log(`Task ${taskId} created with status: pending`);
 
-    // Process video generation in the background (non-blocking)
-    ctx.waitUntil(
-      processVideoGeneration({
-        taskId,
-        db,
-        r2Bucket,
-        prompt,
-        model,
-        resolution: resolution || "1080p",
-        duration: duration || 5,
-        userId,
-        username,
-        userAvatar,
-        workspaceId: workspace_id,
-      })
-    );
+    // Send message to queue for processing
+    await videoQueue.send({
+      taskId,
+      userId,
+      username,
+      userAvatar,
+      prompt,
+      model,
+      resolution: resolution || "1080p",
+      duration: duration || 5,
+      workspaceId: workspace_id,
+    });
+
+    console.log(`Task ${taskId} sent to queue for processing`);
 
     // Return immediately with task ID
     return NextResponse.json({
       success: true,
       taskId,
       status: "pending",
-      message: "Video generation started",
+      message: "Video generation queued",
     });
   } catch (error) {
     console.error("Error creating video task:", error);
