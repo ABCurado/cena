@@ -22,7 +22,7 @@ import {
   WorkspaceWithDetails,
 } from "@/lib/services/types";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 export default function WorkspaceDetailPage() {
   const params = useParams();
@@ -44,11 +44,7 @@ export default function WorkspaceDetailPage() {
     []
   );
 
-  useEffect(() => {
-    fetchWorkspace();
-  }, [workspaceId]);
-
-  const fetchWorkspace = async () => {
+  const fetchWorkspace = useCallback(async () => {
     try {
       const response = await fetch(`/api/workspaces/${workspaceId}`);
       const data = (await response.json()) as {
@@ -71,7 +67,11 @@ export default function WorkspaceDetailPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [workspaceId, toast]);
+
+  useEffect(() => {
+    fetchWorkspace();
+  }, [fetchWorkspace]);
 
   const handleTemplateSelect = (template: PromptTemplate) => {
     // Add template to selected list if not already selected
@@ -355,6 +355,23 @@ export default function WorkspaceDetailPage() {
                 <p className="text-sm text-muted-foreground text-center">
                   Generating video... {progress}%
                 </p>
+              </div>
+            )}
+
+            {/* Selected Images Indicator */}
+            {selectedImages.length > 0 && (
+              <div className="flex items-center gap-2 p-3 bg-purple-50 dark:bg-purple-900/20 rounded-lg border border-purple-200 dark:border-purple-800">
+                <span className="text-2xl">🖼️</span>
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-purple-900 dark:text-purple-100">
+                    Image-to-Video Generation
+                  </p>
+                  <p className="text-xs text-purple-700 dark:text-purple-300">
+                    {selectedImages.length}{" "}
+                    {selectedImages.length === 1 ? "image" : "images"} selected
+                    as first frame
+                  </p>
+                </div>
               </div>
             )}
 

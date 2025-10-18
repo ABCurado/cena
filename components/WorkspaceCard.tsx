@@ -2,6 +2,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Workspace } from "@/lib/services/types";
+import Image from "next/image";
 import Link from "next/link";
 
 interface WorkspaceCardProps {
@@ -15,11 +16,13 @@ export function WorkspaceCard({ workspace }: WorkspaceCardProps) {
         <CardHeader>
           {workspace.thumbnail_key ? (
             <div className="w-full h-32 bg-muted rounded-md mb-2 overflow-hidden">
-              <img
+              <Image
                 src={`/api/video/${encodeURIComponent(
                   workspace.thumbnail_key
                 )}`}
                 alt={workspace.name}
+                width={300}
+                height={128}
                 className="w-full h-full object-cover"
               />
             </div>
@@ -45,4 +48,3 @@ export function WorkspaceCard({ workspace }: WorkspaceCardProps) {
     </Link>
   );
 }
-

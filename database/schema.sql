@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS video_history (
   video_url TEXT NOT NULL,
   r2_key TEXT NOT NULL,
   model TEXT NOT NULL DEFAULT 'unknown',
+  tag TEXT CHECK(tag IN ('selected', 'funny', 'best')),
   created_at INTEGER NOT NULL,
   UNIQUE(r2_key)
 );
@@ -21,3 +22,6 @@ CREATE INDEX IF NOT EXISTS idx_user_id ON video_history(user_id);
 
 -- Index for model-based queries
 CREATE INDEX IF NOT EXISTS idx_model ON video_history(model);
+
+-- Index for tag-based queries
+CREATE INDEX IF NOT EXISTS idx_video_tag ON video_history(tag);

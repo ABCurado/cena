@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { WorkspaceCard } from "@/components/WorkspaceCard";
 import { useToast } from "@/hooks/use-toast";
 import { Workspace } from "@/lib/services/types";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 export default function WorkspacesPage() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
@@ -20,11 +20,7 @@ export default function WorkspacesPage() {
   });
   const { toast } = useToast();
 
-  useEffect(() => {
-    fetchWorkspaces();
-  }, []);
-
-  const fetchWorkspaces = async () => {
+  const fetchWorkspaces = useCallback(async () => {
     try {
       const response = await fetch("/api/workspaces");
       const data = (await response.json()) as {
@@ -47,7 +43,11 @@ export default function WorkspacesPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [toast]);
+
+  useEffect(() => {
+    fetchWorkspaces();
+  }, [fetchWorkspaces]);
 
   const handleCreateWorkspace = async () => {
     if (!newWorkspace.name) {

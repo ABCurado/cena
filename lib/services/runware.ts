@@ -31,8 +31,10 @@ interface RunwareVideoRequest {
 interface RunwareImageUploadRequest {
   taskType: "imageUpload";
   taskUUID: string;
-  uploadMethod: "URL";
-  uploadURL: string;
+  uploadMethod?: "base64" | "URL";
+  image?: string; // Image data (data URI or base64)
+  inputImage?: string; // Alternative parameter name
+  uploadURL?: string; // URL for URL upload method
 }
 
 interface RunwareApiResponse {
@@ -104,54 +106,30 @@ interface RunwareTaskResponse {
 }
 
 /**
- * Upload an image to Runware and get a UUID for use in video generation
+ * Convert R2 image to a format that Runware can use in frameImages
+ * Returns a data URI that can be used directly in the inputImage parameter
  */
-async function uploadImageToRunware(
-  imageUrl: string,
-  apiKey: string
-): Promise<string> {
-  try {
-    console.log(`Uploading image to Runware: ${imageUrl}`);
+async function prepareImageForRunware(r2Object: R2ObjectBody): Promise<string> {
+  console.log(`Preparing image for Runware (size: ${r2Object.size} bytes)`);
 
-    const taskUUID = randomUUID();
-    const requestBody: RunwareImageUploadRequest = {
-      taskType: "imageUpload",
-      taskUUID: taskUUID,
-      uploadMethod: "URL",
-      uploadURL: imageUrl,
-    };
+  // Read image data from R2
+  const imageArrayBuffer = await r2Object.arrayBuffer();
+  const imageBuffer = Buffer.from(imageArrayBuffer);
 
-    const response = await fetch("https://api.runware.ai/v1", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify([requestBody]),
-    });
+  // Convert to base64
+  const base64Image = imageBuffer.toString("base64");
 
-    const responseData = (await response.json()) as RunwareApiResponse;
+  // Get content type from R2 metadata
+  const contentType = r2Object.httpMetadata?.contentType || "image/jpeg";
 
-    if (!response.ok || responseData.errors?.length) {
-      const errorMessage = responseData.errors?.[0]?.message || "Unknown error";
-      throw new Error(`Failed to upload image to Runware: ${errorMessage}`);
-    }
+  // Create data URI format according to Runware docs
+  const dataUri = `data:${contentType};base64,${base64Image}`;
 
-    if (!responseData.data || responseData.data.length === 0) {
-      throw new Error("No data received from image upload");
-    }
+  console.log(
+    `✅ Prepared image as data URI (${dataUri.length} chars, type: ${contentType})`
+  );
 
-    const uploadData = responseData.data[0];
-    if (!uploadData.imageUUID) {
-      throw new Error("No image UUID received from Runware");
-    }
-
-    console.log(`✅ Image uploaded to Runware: ${uploadData.imageUUID}`);
-    return uploadData.imageUUID;
-  } catch (error) {
-    console.error("Error uploading image to Runware:", error);
-    throw error;
-  }
+  return dataUri;
 }
 
 /**
@@ -168,6 +146,7 @@ export async function generateRunwareVideo(
     frameImageR2Keys,
     r2Bucket,
     apiKey,
+    baseUrl,
   } = options;
 
   // Support both passed apiKey and process.env for backwards compatibility
@@ -183,40 +162,40 @@ export async function generateRunwareVideo(
       `Starting video generation with Runware (${model}, ${resolution}, ${duration}s)...`
     );
 
-    // Upload images to Runware if provided
+    // Prepare images for frameImages parameter if provided
     let frameImages:
       | Array<{ inputImage: string; frame: "first" | "last" }>
       | undefined;
     if (frameImageR2Keys && frameImageR2Keys.length > 0 && r2Bucket) {
       console.log(
-        `Uploading ${frameImageR2Keys.length} reference image(s) to Runware...`
+        `Preparing ${frameImageR2Keys.length} reference image(s) for frameImages...`
       );
       frameImages = [];
 
       for (const r2Key of frameImageR2Keys) {
-        // Get R2 object and generate public URL
+        // Get R2 object
         const r2Object = await r2Bucket.get(r2Key);
         if (!r2Object) {
           console.warn(`Image not found in R2: ${r2Key}`);
           continue;
         }
 
-        // R2 public URL format
-        const imageUrl = `https://pub-dfe4f9e95bc64a49b108a3b44e4cdd2b.r2.dev/${r2Key}`;
+        console.log(`Processing image from R2: ${r2Key}`);
 
-        // Upload to Runware and get UUID
-        const imageUUID = await uploadImageToRunware(imageUrl, runwareApiKey);
+        // Convert to data URI for direct use in frameImages parameter
+        // According to Runware docs, inputImage can be a URL or data URI
+        const imageDataUri = await prepareImageForRunware(r2Object);
 
         // Use as first frame (supporting only first frame for now)
         frameImages.push({
-          inputImage: imageUUID,
+          inputImage: imageDataUri,
           frame: "first",
         });
       }
 
       if (frameImages.length > 0) {
         console.log(
-          `✅ Uploaded ${frameImages.length} image(s) to Runware for image-to-video`
+          `✅ Prepared ${frameImages.length} image(s) as data URIs for frameImages parameter`
         );
       }
     }

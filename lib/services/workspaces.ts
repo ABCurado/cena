@@ -71,10 +71,10 @@ export async function getWorkspace(
       .bind(workspaceId)
       .all();
 
-    // Get videos
+    // Get videos (selected videos first, then by creation date)
     const videosResult = await db
       .prepare(
-        "SELECT DISTINCT * FROM video_history WHERE workspace_id = ? ORDER BY created_at DESC"
+        "SELECT DISTINCT * FROM video_history WHERE workspace_id = ? ORDER BY CASE WHEN tag = 'selected' THEN 0 ELSE 1 END, created_at DESC"
       )
       .bind(workspaceId)
       .all();

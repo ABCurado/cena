@@ -11,6 +11,11 @@ export type R2Bucket = any;
 export type VideoTaskStatus = "pending" | "processing" | "completed" | "failed";
 
 /**
+ * Video tag type (mutually exclusive tags)
+ */
+export type VideoTag = "selected" | "funny" | "best" | null;
+
+/**
  * Video generation task
  */
 export interface VideoTask {
@@ -25,6 +30,7 @@ export interface VideoTask {
   video_url?: string | null;
   r2_key?: string | null;
   workspace_id?: number | null;
+  image_count?: number; // Number of reference images used in generation
   created_at: number;
   updated_at: number;
   completed_at?: number | null;
@@ -84,6 +90,7 @@ export interface VideoGenerateOptions {
   frameImageR2Keys?: string[]; // R2 keys of images to use as first frame
   r2Bucket?: R2Bucket;
   apiKey?: string; // Runware API key (for Cloudflare Workers)
+  baseUrl?: string; // Base URL for constructing absolute image URLs
 }
 
 /**
@@ -366,6 +373,7 @@ export interface VideoRecord {
   r2_key: string;
   model: string;
   workspace_id: number | null;
+  tag: VideoTag;
   created_at: number;
 }
 
@@ -376,4 +384,24 @@ export interface WorkspaceWithDetails extends Workspace {
   templates: PromptTemplate[];
   images: WorkspaceImage[];
   videos: VideoRecord[];
+}
+
+/**
+ * Get tag display information
+ */
+export function getTagInfo(
+  tag: VideoTag
+): { emoji: string; label: string } | null {
+  if (!tag) return null;
+
+  switch (tag) {
+    case "selected":
+      return { emoji: "⭐", label: "Selected" };
+    case "funny":
+      return { emoji: "🔥", label: "Funny" };
+    case "best":
+      return { emoji: "🏆", label: "Best" };
+    default:
+      return null;
+  }
 }

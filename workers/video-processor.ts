@@ -23,6 +23,7 @@ interface VideoTaskMessage {
   duration: number;
   workspaceId?: number;
   imageR2Keys?: string[]; // R2 keys of images to use as first frame
+  baseUrl?: string; // Base URL for constructing absolute image URLs
 }
 
 export default {
@@ -86,6 +87,7 @@ async function processVideoTask(
     duration,
     workspaceId,
     imageR2Keys,
+    baseUrl,
   } = task;
 
   console.log(
@@ -128,6 +130,7 @@ async function processVideoTask(
       frameImageR2Keys: imageR2Keys,
       r2Bucket: env.R2_BUCKET,
       apiKey: env.RUNWARE_API_KEY, // Pass API key from Cloudflare Worker env
+      baseUrl, // Pass base URL for image access
     });
 
     console.log(`[Queue Consumer] ✅ Video generated for task ${taskId}`);

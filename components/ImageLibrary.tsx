@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { WorkspaceImage } from "@/lib/services/types";
+import Image from "next/image";
 import { useRef, useState } from "react";
 
 interface ImageLibraryProps {
@@ -106,7 +107,7 @@ export function ImageLibrary({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-lg font-semibold">Character Images</h3>
+        <h3 className="text-lg font-semibold">Images</h3>
         <Button
           size="sm"
           onClick={() => fileInputRef.current?.click()}
@@ -138,9 +139,11 @@ export function ImageLibrary({
             >
               <CardContent className="p-2 relative group">
                 <div className="aspect-square bg-muted rounded overflow-hidden">
-                  <img
+                  <Image
                     src={image.url}
                     alt={image.name}
+                    width={200}
+                    height={200}
                     className="w-full h-full object-cover"
                   />
                 </div>
@@ -177,4 +180,3 @@ export function ImageLibrary({
     </div>
   );
 }
-

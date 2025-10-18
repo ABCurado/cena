@@ -81,7 +81,7 @@ function PendingVideoCard({ task }: PendingVideoCardProps) {
       console.log(`🗑️ [Task ${task.id}] Unmounting timer`);
       clearInterval(interval);
     };
-  }, [task.id]);
+  }, [task.id, task.created_at]);
 
   // Calculate elapsed time based on current time
   const calculateElapsedTime = () => {
@@ -133,7 +133,7 @@ function PendingVideoCard({ task }: PendingVideoCardProps) {
     <div className="p-4 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
+          <div className="flex items-center gap-2 mb-1 flex-wrap">
             <span className="text-lg">{modelBadge}</span>
             <span className="text-sm font-medium text-muted-foreground">
               {modelName}
@@ -141,6 +141,12 @@ function PendingVideoCard({ task }: PendingVideoCardProps) {
             <span className="text-xs text-muted-foreground">
               • {task.resolution} • {task.duration}s
             </span>
+            {task.image_count && task.image_count > 0 && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                🖼️ {task.image_count}{" "}
+                {task.image_count === 1 ? "image" : "images"}
+              </span>
+            )}
           </div>
           <p className="text-sm font-medium line-clamp-2">{task.prompt}</p>
         </div>

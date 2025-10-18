@@ -1,7 +1,8 @@
 "use client";
 
 import { Card, CardContent } from "@/components/ui/card";
-import { getModelInfo, VideoModel } from "@/lib/services/types";
+import { VideoTagToggle } from "@/components/VideoTagToggle";
+import { getModelInfo, VideoModel, VideoTag } from "@/lib/services/types";
 import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -14,6 +15,7 @@ interface HistoryItem {
   video_url: string;
   r2_key: string;
   model: VideoModel | "unknown";
+  tag: VideoTag;
   created_at: number;
 }
 
@@ -163,8 +165,21 @@ export function VideoHistory() {
                     })()}
                 </div>
 
+                {/* Video Tags */}
+                <VideoTagToggle
+                  videoId={item.id}
+                  currentTag={item.tag}
+                  onTagUpdate={(newTag) => {
+                    setItems((prev) =>
+                      prev.map((i) =>
+                        i.id === item.id ? { ...i, tag: newTag } : i
+                      )
+                    );
+                  }}
+                />
+
                 {/* Prompt */}
-                <div className="max-h-[3rem] overflow-y-auto">
+                <div className="max-h-[4.5rem] overflow-y-auto">
                   <p className="text-sm text-muted-foreground select-text whitespace-pre-wrap">
                     {item.prompt}
                   </p>

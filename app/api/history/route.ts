@@ -27,6 +27,7 @@ export async function GET(request: NextRequest) {
           video_url,
           r2_key,
           model,
+          tag,
           created_at
         FROM video_history
         ORDER BY created_at DESC

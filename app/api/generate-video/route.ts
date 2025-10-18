@@ -120,9 +120,10 @@ export async function POST(request: NextRequest) {
           duration,
           status,
           workspace_id,
+          image_count,
           created_at,
           updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, "pending", ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, "pending", ?, ?, ?, ?)`
       )
       .bind(
         taskId,
@@ -132,12 +133,17 @@ export async function POST(request: NextRequest) {
         resolution || "1080p",
         duration || 5,
         workspace_id || null,
+        imageR2Keys.length,
         now,
         now
       )
       .run();
 
     console.log(`Task ${taskId} created with status: pending`);
+
+    // Get base URL from request for constructing absolute image URLs
+    const baseUrl = new URL(request.url).origin;
+    console.log(`Base URL for image access: ${baseUrl}`);
 
     // Send message to queue for processing
     await videoQueue.send({
@@ -151,6 +157,7 @@ export async function POST(request: NextRequest) {
       duration: duration || 5,
       workspaceId: workspace_id,
       imageR2Keys: imageR2Keys.length > 0 ? imageR2Keys : undefined,
+      baseUrl, // Pass base URL so worker can construct absolute image URLs
     });
 
     console.log(`Task ${taskId} sent to queue for processing`);
