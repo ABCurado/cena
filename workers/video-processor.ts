@@ -22,6 +22,7 @@ interface VideoTaskMessage {
   resolution: string;
   duration: number;
   workspaceId?: number;
+  sceneId?: number;
   imageR2Keys?: string[]; // R2 keys of images to use as first frame
   baseUrl?: string; // Base URL for constructing absolute image URLs
 }
@@ -86,6 +87,7 @@ async function processVideoTask(
     resolution,
     duration,
     workspaceId,
+    sceneId,
     imageR2Keys,
     baseUrl,
   } = task;
@@ -165,8 +167,9 @@ async function processVideoTask(
         r2_key,
         model,
         workspace_id,
+        scene_id,
         created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(
         userId,
@@ -177,6 +180,7 @@ async function processVideoTask(
         result.r2Key || "",
         result.model,
         workspaceId || null,
+        sceneId || null,
         Date.now()
       )
       .run();

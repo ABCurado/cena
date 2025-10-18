@@ -154,3 +154,56 @@ export async function deleteFromR2(
     );
   }
 }
+
+/**
+ * Generate unique R2 key for user-uploaded videos
+ */
+export function generateUploadedVideoR2Key(
+  workspaceId: number,
+  sceneId: number,
+  fileName: string
+): string {
+  const timestamp = Date.now();
+  const uuid = crypto.randomUUID();
+  const ext = fileName.split(".").pop()?.toLowerCase() || "mp4";
+  const sanitizedExt = ext.replace(/[^a-z0-9]/g, "");
+  return `uploaded-videos/${workspaceId}/${sceneId}/${timestamp}-${uuid}.${sanitizedExt}`;
+}
+
+/**
+ * Upload a user-uploaded video to Cloudflare R2
+ */
+export async function uploadUserVideoToR2(
+  r2Bucket: R2Bucket,
+  videoBuffer: ArrayBuffer,
+  key: string,
+  contentType: string
+): Promise<R2UploadResult> {
+  try {
+    console.log(`Uploading user video to R2: ${key}`);
+
+    // Upload to R2
+    await r2Bucket.put(key, videoBuffer, {
+      httpMetadata: {
+        contentType,
+      },
+    });
+
+    console.log(`Successfully uploaded user video: ${key}`);
+
+    // Return the key - the public URL will be served through our API
+    const publicUrl = `/api/video/${encodeURIComponent(key)}`;
+
+    return {
+      key,
+      publicUrl,
+    };
+  } catch (error) {
+    console.error("Error uploading user video to R2:", error);
+    throw new Error(
+      `Failed to upload video to R2: ${
+        error instanceof Error ? error.message : "Unknown error"
+      }`
+    );
+  }
+}

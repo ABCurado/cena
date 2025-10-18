@@ -19,6 +19,7 @@ const updateWorkspaceSchema = z.object({
 /**
  * GET /api/workspaces/[id]
  * Get workspace details with templates, images, and videos
+ * Optional query param: sceneId - filter videos by scene
  */
 export async function GET(
   request: NextRequest,
@@ -44,7 +45,12 @@ export async function GET(
       );
     }
 
-    const workspace = await getWorkspace(db, workspaceId);
+    // Get optional sceneId query param
+    const { searchParams } = new URL(request.url);
+    const sceneIdParam = searchParams.get("sceneId");
+    const sceneId = sceneIdParam ? parseInt(sceneIdParam) : undefined;
+
+    const workspace = await getWorkspace(db, workspaceId, sceneId);
 
     if (!workspace) {
       return NextResponse.json(

@@ -78,10 +78,16 @@ export function WorkspaceVideoHistory({ videos }: WorkspaceVideoHistoryProps) {
                       {video.username}
                     </span>
                   </div>
-                  {modelInfo && (
-                    <span className="text-xs bg-secondary px-2 py-1 rounded shrink-0">
-                      {modelInfo.badge} {modelInfo.name}
+                  {video.model === "uploaded" ? (
+                    <span className="inline-flex items-center gap-1 bg-blue-100 dark:bg-blue-900 text-blue-900 dark:text-blue-100 px-2 py-1 rounded text-xs shrink-0">
+                      📤 Uploaded
                     </span>
+                  ) : (
+                    modelInfo && (
+                      <span className="text-xs bg-secondary px-2 py-1 rounded shrink-0">
+                        {modelInfo.badge} {modelInfo.name}
+                      </span>
+                    )
                   )}
                 </div>
 

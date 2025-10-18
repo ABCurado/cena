@@ -16,6 +16,7 @@ export async function GET(request: NextRequest) {
     const offset = parseInt(searchParams.get("offset") || "0");
 
     // Fetch history from D1 (newest first)
+    // Exclude uploaded videos (model='uploaded') - they are private to workspaces
     const { results } = await db
       .prepare(
         `SELECT DISTINCT
@@ -30,6 +31,7 @@ export async function GET(request: NextRequest) {
           tag,
           created_at
         FROM video_history
+        WHERE model != 'uploaded'
         ORDER BY created_at DESC
         LIMIT ? OFFSET ?`
       )

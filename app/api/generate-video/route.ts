@@ -10,6 +10,7 @@ const requestSchema = z.object({
   resolution: z.string().optional(),
   duration: z.number().optional(),
   workspace_id: z.number().optional(),
+  scene_id: z.number().optional(), // Scene ID for organizing videos
   image_ids: z.array(z.number()).optional(), // IDs of workspace images to use as first frame
 });
 
@@ -35,8 +36,15 @@ export async function POST(request: NextRequest) {
 
     // Parse and validate request body
     const body = await request.json();
-    const { prompt, model, resolution, duration, workspace_id, image_ids } =
-      requestSchema.parse(body);
+    const {
+      prompt,
+      model,
+      resolution,
+      duration,
+      workspace_id,
+      scene_id,
+      image_ids,
+    } = requestSchema.parse(body);
 
     console.log(
       `Queueing video generation with ${model} model. Prompt:`,
@@ -120,10 +128,11 @@ export async function POST(request: NextRequest) {
           duration,
           status,
           workspace_id,
+          scene_id,
           image_count,
           created_at,
           updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, "pending", ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, "pending", ?, ?, ?, ?, ?)`
       )
       .bind(
         taskId,
@@ -133,6 +142,7 @@ export async function POST(request: NextRequest) {
         resolution || "1080p",
         duration || 5,
         workspace_id || null,
+        scene_id || null,
         imageR2Keys.length,
         now,
         now
@@ -156,6 +166,7 @@ export async function POST(request: NextRequest) {
       resolution: resolution || "1080p",
       duration: duration || 5,
       workspaceId: workspace_id,
+      sceneId: scene_id,
       imageR2Keys: imageR2Keys.length > 0 ? imageR2Keys : undefined,
       baseUrl, // Pass base URL so worker can construct absolute image URLs
     });

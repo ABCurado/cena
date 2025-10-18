@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS video_history (
   video_url TEXT NOT NULL,
   r2_key TEXT NOT NULL,
   model TEXT NOT NULL DEFAULT 'unknown',
+  workspace_id INTEGER REFERENCES workspaces(id) ON DELETE SET NULL,
+  scene_id INTEGER REFERENCES scenes(id) ON DELETE CASCADE,
   tag TEXT CHECK(tag IN ('selected', 'funny', 'best')),
   created_at INTEGER NOT NULL,
   UNIQUE(r2_key)
@@ -25,3 +27,9 @@ CREATE INDEX IF NOT EXISTS idx_model ON video_history(model);
 
 -- Index for tag-based queries
 CREATE INDEX IF NOT EXISTS idx_video_tag ON video_history(tag);
+
+-- Index for workspace lookups
+CREATE INDEX IF NOT EXISTS idx_video_history_workspace ON video_history(workspace_id);
+
+-- Index for scene lookups
+CREATE INDEX IF NOT EXISTS idx_video_history_scene ON video_history(scene_id);

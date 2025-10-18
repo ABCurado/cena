@@ -30,6 +30,7 @@ export interface VideoTask {
   video_url?: string | null;
   r2_key?: string | null;
   workspace_id?: number | null;
+  scene_id?: number | null; // Required for new tasks, optional for backward compatibility
   image_count?: number; // Number of reference images used in generation
   created_at: number;
   updated_at: number;
@@ -322,6 +323,20 @@ export function getModelInfo(modelId: VideoModel): ModelInfo | undefined {
 }
 
 /**
+ * Scene (narrative chapter within workspace) interface
+ */
+export interface Scene {
+  id: number;
+  workspace_id: number;
+  name: string;
+  description: string | null;
+  order_index: number;
+  created_at: number;
+  updated_at: number;
+  video_count?: number; // Optional, populated in list view
+}
+
+/**
  * Workspace (film project) interface
  */
 export interface Workspace {
@@ -361,7 +376,7 @@ export interface WorkspaceImage {
 }
 
 /**
- * Video history record with workspace
+ * Video history record with workspace and scene
  */
 export interface VideoRecord {
   id: number;
@@ -373,6 +388,7 @@ export interface VideoRecord {
   r2_key: string;
   model: string;
   workspace_id: number | null;
+  scene_id: number | null;
   tag: VideoTag;
   created_at: number;
 }
@@ -381,9 +397,10 @@ export interface VideoRecord {
  * Workspace with all related data (for detail page)
  */
 export interface WorkspaceWithDetails extends Workspace {
+  scenes: Scene[];
   templates: PromptTemplate[];
   images: WorkspaceImage[];
-  videos: VideoRecord[];
+  videos: VideoRecord[]; // Videos filtered by current scene
 }
 
 /**

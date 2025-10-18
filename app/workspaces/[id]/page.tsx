@@ -2,6 +2,7 @@
 
 import { ImageLibrary } from "@/components/ImageLibrary";
 import { PromptTemplateList } from "@/components/PromptTemplateList";
+import { SceneSelector } from "@/components/SceneSelector";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -13,6 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { VideoUploadModal } from "@/components/VideoUploadModal";
 import { WorkspaceVideoHistory } from "@/components/WorkspaceVideoHistory";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -34,6 +36,7 @@ export default function WorkspaceDetailPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [currentSceneId, setCurrentSceneId] = useState<number | null>(null);
 
   // Form state
   const [templatePrompt, setTemplatePrompt] = useState(""); // Editable prompt from templates
@@ -44,9 +47,17 @@ export default function WorkspaceDetailPage() {
     []
   );
 
+  // Video upload modal state
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+
   const fetchWorkspace = useCallback(async () => {
     try {
-      const response = await fetch(`/api/workspaces/${workspaceId}`);
+      // Build URL with optional scene filter
+      const url = currentSceneId
+        ? `/api/workspaces/${workspaceId}?sceneId=${currentSceneId}`
+        : `/api/workspaces/${workspaceId}`;
+
+      const response = await fetch(url);
       const data = (await response.json()) as {
         success: boolean;
         data?: WorkspaceWithDetails;
@@ -55,6 +66,15 @@ export default function WorkspaceDetailPage() {
 
       if (data.success && data.data) {
         setWorkspace(data.data);
+
+        // Auto-select first scene if none selected and scenes exist
+        if (
+          !currentSceneId &&
+          data.data.scenes &&
+          data.data.scenes.length > 0
+        ) {
+          setCurrentSceneId(data.data.scenes[0].id);
+        }
       } else {
         throw new Error(data.error || "Failed to load workspace");
       }
@@ -67,7 +87,7 @@ export default function WorkspaceDetailPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [workspaceId, toast]);
+  }, [workspaceId, currentSceneId, toast]);
 
   useEffect(() => {
     fetchWorkspace();
@@ -106,6 +126,16 @@ export default function WorkspaceDetailPage() {
   };
 
   const handleGenerateVideo = async () => {
+    // Validate scene is selected
+    if (!currentSceneId) {
+      toast({
+        title: "Error",
+        description: "Please select a scene first",
+        variant: "destructive",
+      });
+      return;
+    }
+
     // Combine template and custom prompts with newlines
     const fullPrompt = [templatePrompt, customPrompt]
       .filter(Boolean)
@@ -142,6 +172,7 @@ export default function WorkspaceDetailPage() {
           resolution: modelConfig?.resolution,
           duration: modelConfig?.duration,
           workspace_id: workspaceId,
+          scene_id: currentSceneId,
           image_ids: selectedImages.length > 0 ? selectedImages : undefined,
         }),
       });
@@ -209,6 +240,7 @@ export default function WorkspaceDetailPage() {
   }
 
   const modelConfig = AVAILABLE_MODELS.find((m) => m.id === selectedModel);
+  const currentScene = workspace.scenes.find((s) => s.id === currentSceneId);
 
   return (
     <div className="container mx-auto py-8 px-4">
@@ -226,6 +258,15 @@ export default function WorkspaceDetailPage() {
           <p className="text-muted-foreground">{workspace.description}</p>
         )}
       </div>
+
+      {/* Scene Selector */}
+      <SceneSelector
+        workspaceId={workspaceId}
+        scenes={workspace.scenes}
+        currentSceneId={currentSceneId}
+        onSceneSelect={(sceneId) => setCurrentSceneId(sceneId)}
+        onScenesChange={fetchWorkspace}
+      />
 
       {/* Two-column layout */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -255,7 +296,14 @@ export default function WorkspaceDetailPage() {
         <div className="lg:col-span-2 space-y-8">
           {/* Video Generation Form */}
           <Card className="p-6">
-            <h2 className="text-2xl font-bold mb-6">Generate Video</h2>
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-2xl font-bold">Generate Video</h2>
+              {currentScene && (
+                <span className="text-sm text-muted-foreground">
+                  📽️ Generating for: <strong>{currentScene.name}</strong>
+                </span>
+              )}
+            </div>
 
             {/* Selected Templates */}
             {selectedTemplates.length > 0 && (
@@ -378,7 +426,11 @@ export default function WorkspaceDetailPage() {
             {/* Generate Button */}
             <Button
               onClick={handleGenerateVideo}
-              disabled={isGenerating || (!templatePrompt && !customPrompt)}
+              disabled={
+                isGenerating ||
+                (!templatePrompt && !customPrompt) ||
+                !currentSceneId
+              }
               className="w-full"
               size="lg"
             >
@@ -388,11 +440,45 @@ export default function WorkspaceDetailPage() {
 
           {/* Recent Videos */}
           <div>
-            <h2 className="text-2xl font-bold mb-6">Recent Videos</h2>
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-2xl font-bold">Recent Videos</h2>
+              <Button
+                onClick={() => setIsUploadModalOpen(true)}
+                variant="outline"
+                disabled={!currentSceneId}
+                className="flex items-center gap-2"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+                Upload Video
+              </Button>
+            </div>
             <WorkspaceVideoHistory videos={workspace.videos} />
           </div>
         </div>
       </div>
+
+      {/* Video Upload Modal */}
+      <VideoUploadModal
+        isOpen={isUploadModalOpen}
+        onClose={() => setIsUploadModalOpen(false)}
+        workspaceId={workspaceId}
+        sceneId={currentSceneId}
+        onUploadSuccess={fetchWorkspace}
+      />
     </div>
   );
 }

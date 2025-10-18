@@ -5,6 +5,7 @@
 
 import type {
   PromptTemplate,
+  Scene,
   VideoRecord,
   Workspace,
   WorkspaceImage,
@@ -42,7 +43,8 @@ export async function getWorkspaces(db: D1Database): Promise<Workspace[]> {
  */
 export async function getWorkspace(
   db: D1Database,
-  workspaceId: number
+  workspaceId: number,
+  sceneId?: number
 ): Promise<WorkspaceWithDetails | null> {
   try {
     // Get workspace
@@ -55,7 +57,15 @@ export async function getWorkspace(
       return null;
     }
 
-    // Get templates
+    // Get scenes (ordered by order_index)
+    const scenesResult = await db
+      .prepare(
+        "SELECT * FROM scenes WHERE workspace_id = ? ORDER BY order_index ASC"
+      )
+      .bind(workspaceId)
+      .all();
+
+    // Get templates (workspace-level, available to all scenes)
     const templatesResult = await db
       .prepare(
         "SELECT * FROM prompt_templates WHERE workspace_id = ? ORDER BY created_at DESC"
@@ -63,7 +73,7 @@ export async function getWorkspace(
       .bind(workspaceId)
       .all();
 
-    // Get images
+    // Get images (workspace-level, available to all scenes)
     const imagesResult = await db
       .prepare(
         "SELECT * FROM workspace_images WHERE workspace_id = ? ORDER BY created_at DESC"
@@ -71,16 +81,28 @@ export async function getWorkspace(
       .bind(workspaceId)
       .all();
 
-    // Get videos (selected videos first, then by creation date)
-    const videosResult = await db
-      .prepare(
-        "SELECT DISTINCT * FROM video_history WHERE workspace_id = ? ORDER BY CASE WHEN tag = 'selected' THEN 0 ELSE 1 END, created_at DESC"
-      )
-      .bind(workspaceId)
-      .all();
+    // Get videos filtered by scene if sceneId is provided
+    let videosResult;
+    if (sceneId) {
+      videosResult = await db
+        .prepare(
+          "SELECT DISTINCT * FROM video_history WHERE workspace_id = ? AND scene_id = ? ORDER BY CASE WHEN tag = 'selected' THEN 0 ELSE 1 END, created_at DESC"
+        )
+        .bind(workspaceId, sceneId)
+        .all();
+    } else {
+      // No scene filter - get all videos
+      videosResult = await db
+        .prepare(
+          "SELECT DISTINCT * FROM video_history WHERE workspace_id = ? ORDER BY CASE WHEN tag = 'selected' THEN 0 ELSE 1 END, created_at DESC"
+        )
+        .bind(workspaceId)
+        .all();
+    }
 
     const workspace: WorkspaceWithDetails = {
       ...(workspaceResult as unknown as Workspace),
+      scenes: (scenesResult.results || []) as unknown as Scene[],
       templates: (templatesResult.results || []) as unknown as PromptTemplate[],
       images: (imagesResult.results || []) as unknown as WorkspaceImage[],
       videos: (videosResult.results || []) as unknown as VideoRecord[],
@@ -111,6 +133,12 @@ export async function createWorkspace(
       .run();
 
     const workspaceId = result.meta.last_row_id;
+
+    // Auto-create first scene for the workspace
+    await createScene(db, workspaceId as number, {
+      name: "Scene 1",
+      description: null,
+    });
 
     // Fetch the created workspace
     const workspace = await db
@@ -447,5 +475,224 @@ export async function deleteWorkspaceImage(
   } catch (error) {
     console.error("Error deleting workspace image:", error);
     throw new Error("Failed to delete workspace image");
+  }
+}
+
+/**
+ * Get all scenes for a workspace
+ */
+export async function getScenes(
+  db: D1Database,
+  workspaceId: number
+): Promise<Scene[]> {
+  try {
+    const result = await db
+      .prepare(
+        `
+        SELECT 
+          s.*,
+          COUNT(DISTINCT vh.id) as video_count
+        FROM scenes s
+        LEFT JOIN video_history vh ON vh.scene_id = s.id
+        WHERE s.workspace_id = ?
+        GROUP BY s.id
+        ORDER BY s.order_index ASC
+      `
+      )
+      .bind(workspaceId)
+      .all();
+
+    return (result.results || []) as unknown as Scene[];
+  } catch (error) {
+    console.error("Error fetching scenes:", error);
+    throw new Error("Failed to fetch scenes");
+  }
+}
+
+/**
+ * Get single scene with video count
+ */
+export async function getScene(
+  db: D1Database,
+  sceneId: number
+): Promise<Scene | null> {
+  try {
+    const result = await db
+      .prepare(
+        `
+        SELECT 
+          s.*,
+          COUNT(DISTINCT vh.id) as video_count
+        FROM scenes s
+        LEFT JOIN video_history vh ON vh.scene_id = s.id
+        WHERE s.id = ?
+        GROUP BY s.id
+      `
+      )
+      .bind(sceneId)
+      .first();
+
+    return result as unknown as Scene | null;
+  } catch (error) {
+    console.error("Error fetching scene:", error);
+    throw new Error("Failed to fetch scene");
+  }
+}
+
+/**
+ * Create scene (with auto-incrementing order_index)
+ */
+export async function createScene(
+  db: D1Database,
+  workspaceId: number,
+  data: { name: string; description?: string | null }
+): Promise<Scene> {
+  const now = Date.now();
+
+  try {
+    // Get the max order_index for this workspace
+    const maxOrderResult = await db
+      .prepare(
+        "SELECT MAX(order_index) as max_order FROM scenes WHERE workspace_id = ?"
+      )
+      .bind(workspaceId)
+      .first();
+
+    const nextOrderIndex = maxOrderResult?.max_order
+      ? (maxOrderResult.max_order as number) + 1
+      : 0;
+
+    const result = await db
+      .prepare(
+        "INSERT INTO scenes (workspace_id, name, description, order_index, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
+      )
+      .bind(
+        workspaceId,
+        data.name,
+        data.description || null,
+        nextOrderIndex,
+        now,
+        now
+      )
+      .run();
+
+    const sceneId = result.meta.last_row_id;
+
+    const scene = await db
+      .prepare("SELECT * FROM scenes WHERE id = ?")
+      .bind(sceneId)
+      .first();
+
+    return scene as unknown as Scene;
+  } catch (error) {
+    console.error("Error creating scene:", error);
+    throw new Error("Failed to create scene");
+  }
+}
+
+/**
+ * Update scene (name, description)
+ */
+export async function updateScene(
+  db: D1Database,
+  sceneId: number,
+  data: { name?: string; description?: string | null }
+): Promise<Scene> {
+  const now = Date.now();
+
+  try {
+    // Build dynamic update query
+    const updates: string[] = [];
+    const values: any[] = [];
+
+    if (data.name !== undefined) {
+      updates.push("name = ?");
+      values.push(data.name);
+    }
+    if (data.description !== undefined) {
+      updates.push("description = ?");
+      values.push(data.description);
+    }
+
+    updates.push("updated_at = ?");
+    values.push(now);
+    values.push(sceneId);
+
+    await db
+      .prepare(`UPDATE scenes SET ${updates.join(", ")} WHERE id = ?`)
+      .bind(...values)
+      .run();
+
+    // Fetch the updated scene
+    const scene = await db
+      .prepare("SELECT * FROM scenes WHERE id = ?")
+      .bind(sceneId)
+      .first();
+
+    return scene as unknown as Scene;
+  } catch (error) {
+    console.error("Error updating scene:", error);
+    throw new Error("Failed to update scene");
+  }
+}
+
+/**
+ * Delete scene (cascade deletes videos via DB constraint)
+ */
+export async function deleteScene(
+  db: D1Database,
+  sceneId: number
+): Promise<void> {
+  try {
+    // Check if this is the last scene in the workspace
+    const scene = await db
+      .prepare("SELECT workspace_id FROM scenes WHERE id = ?")
+      .bind(sceneId)
+      .first();
+
+    if (!scene) {
+      throw new Error("Scene not found");
+    }
+
+    const sceneCount = await db
+      .prepare("SELECT COUNT(*) as count FROM scenes WHERE workspace_id = ?")
+      .bind(scene.workspace_id)
+      .first();
+
+    if ((sceneCount?.count as number) <= 1) {
+      throw new Error("Cannot delete the last scene in a workspace");
+    }
+
+    await db.prepare("DELETE FROM scenes WHERE id = ?").bind(sceneId).run();
+  } catch (error) {
+    console.error("Error deleting scene:", error);
+    if (error instanceof Error) {
+      throw error;
+    }
+    throw new Error("Failed to delete scene");
+  }
+}
+
+/**
+ * Reorder scenes (update order_index for multiple scenes)
+ */
+export async function reorderScenes(
+  db: D1Database,
+  workspaceId: number,
+  sceneIds: number[]
+): Promise<void> {
+  try {
+    // Update each scene's order_index based on its position in the array
+    for (let i = 0; i < sceneIds.length; i++) {
+      await db
+        .prepare(
+          "UPDATE scenes SET order_index = ?, updated_at = ? WHERE id = ? AND workspace_id = ?"
+        )
+        .bind(i, Date.now(), sceneIds[i], workspaceId)
+        .run();
+    }
+  } catch (error) {
+    console.error("Error reordering scenes:", error);
+    throw new Error("Failed to reorder scenes");
   }
 }
