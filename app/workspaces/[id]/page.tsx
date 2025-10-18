@@ -19,7 +19,10 @@ import { WorkspaceVideoHistory } from "@/components/WorkspaceVideoHistory";
 import { useToast } from "@/hooks/use-toast";
 import {
   AVAILABLE_MODELS,
+  ImagePurpose,
+  isVeo31Model,
   PromptTemplate,
+  supportsFrameImages,
   VideoModel,
   WorkspaceWithDetails,
 } from "@/lib/services/types";
@@ -42,13 +45,18 @@ export default function WorkspaceDetailPage() {
   const [templatePrompt, setTemplatePrompt] = useState(""); // Editable prompt from templates
   const [customPrompt, setCustomPrompt] = useState(""); // User's custom prompt
   const [selectedModel, setSelectedModel] = useState<VideoModel>("vidu-q1");
-  const [selectedImages, setSelectedImages] = useState<number[]>([]);
+  const [imagePurposes, setImagePurposes] = useState<Map<number, ImagePurpose>>(
+    new Map()
+  );
   const [selectedTemplates, setSelectedTemplates] = useState<PromptTemplate[]>(
     []
   );
 
   // Video upload modal state
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+
+  // Derive selectedImages from imagePurposes for backwards compatibility
+  const selectedImages = Array.from(imagePurposes.keys());
 
   const fetchWorkspace = useCallback(async () => {
     try {
@@ -118,11 +126,25 @@ export default function WorkspaceDetailPage() {
   };
 
   const handleImageSelect = (imageId: number) => {
-    if (selectedImages.includes(imageId)) {
-      setSelectedImages(selectedImages.filter((id) => id !== imageId));
-    } else {
-      setSelectedImages([...selectedImages, imageId]);
-    }
+    setImagePurposes((prev) => {
+      const newMap = new Map(prev);
+      if (newMap.has(imageId)) {
+        // Deselect image
+        newMap.delete(imageId);
+      } else {
+        // Select image with default purpose (first-frame for Veo 3.1, otherwise first-frame)
+        newMap.set(imageId, "first-frame");
+      }
+      return newMap;
+    });
+  };
+
+  const handleImagePurposeChange = (imageId: number, purpose: ImagePurpose) => {
+    setImagePurposes((prev) => {
+      const newMap = new Map(prev);
+      newMap.set(imageId, purpose);
+      return newMap;
+    });
   };
 
   const handleGenerateVideo = async () => {
@@ -152,6 +174,81 @@ export default function WorkspaceDetailPage() {
       return;
     }
 
+    // Validate image constraints based on model capabilities
+    if (imagePurposes.size > 0) {
+      const purposes = Array.from(imagePurposes.values());
+      const firstFrameCount = purposes.filter(
+        (p) => p === "first-frame"
+      ).length;
+      const lastFrameCount = purposes.filter((p) => p === "last-frame").length;
+      const assetCount = purposes.filter((p) => p === "reference-asset").length;
+      const styleCount = purposes.filter((p) => p === "reference-style").length;
+
+      // Check frame image constraints (for models that support frame images)
+      if (supportsFrameImages(selectedModel)) {
+        if (firstFrameCount > 1) {
+          toast({
+            title: "Error",
+            description: "Maximum 1 first frame image supported",
+            variant: "destructive",
+          });
+          return;
+        }
+
+        if (lastFrameCount > 1) {
+          toast({
+            title: "Error",
+            description: "Maximum 1 last frame image supported",
+            variant: "destructive",
+          });
+          return;
+        }
+      }
+
+      // Check reference image constraints (Veo 3.1 specific)
+      if (isVeo31Model(selectedModel)) {
+        if (assetCount > 3) {
+          toast({
+            title: "Error",
+            description: "Veo 3.1 supports maximum 3 asset reference images",
+            variant: "destructive",
+          });
+          return;
+        }
+
+        if (styleCount > 1) {
+          toast({
+            title: "Error",
+            description: "Veo 3.1 supports maximum 1 style reference image",
+            variant: "destructive",
+          });
+          return;
+        }
+
+        // Cannot mix asset and style references
+        if (assetCount > 0 && styleCount > 0) {
+          toast({
+            title: "Error",
+            description: "Cannot mix asset and style reference images",
+            variant: "destructive",
+          });
+          return;
+        }
+
+        // Cannot mix frame images with reference images
+        const hasFrameImages = firstFrameCount > 0 || lastFrameCount > 0;
+        const hasReferenceImages = assetCount > 0 || styleCount > 0;
+        if (hasFrameImages && hasReferenceImages) {
+          toast({
+            title: "Error",
+            description: "Cannot mix frame images with reference images",
+            variant: "destructive",
+          });
+          return;
+        }
+      }
+    }
+
     setIsGenerating(true);
     setProgress(0);
 
@@ -163,6 +260,15 @@ export default function WorkspaceDetailPage() {
     try {
       const modelConfig = AVAILABLE_MODELS.find((m) => m.id === selectedModel);
 
+      // Build image_inputs array from imagePurposes
+      const image_inputs =
+        imagePurposes.size > 0
+          ? Array.from(imagePurposes.entries()).map(([imageId, purpose]) => ({
+              imageId,
+              purpose,
+            }))
+          : undefined;
+
       const response = await fetch("/api/generate-video", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -173,7 +279,7 @@ export default function WorkspaceDetailPage() {
           duration: modelConfig?.duration,
           workspace_id: workspaceId,
           scene_id: currentSceneId,
-          image_ids: selectedImages.length > 0 ? selectedImages : undefined,
+          image_inputs,
         }),
       });
 
@@ -198,7 +304,7 @@ export default function WorkspaceDetailPage() {
       setTemplatePrompt("");
       setCustomPrompt("");
       setSelectedTemplates([]);
-      setSelectedImages([]);
+      setImagePurposes(new Map());
 
       // Refresh workspace to show new video
       await fetchWorkspace();
@@ -288,6 +394,9 @@ export default function WorkspaceDetailPage() {
               selectedImages={selectedImages}
               onImageSelect={handleImageSelect}
               onImagesChange={fetchWorkspace}
+              selectedModel={selectedModel}
+              imagePurposes={imagePurposes}
+              onImagePurposeChange={handleImagePurposeChange}
             />
           </Card>
         </div>
@@ -414,11 +523,54 @@ export default function WorkspaceDetailPage() {
                   <p className="text-sm font-medium text-purple-900 dark:text-purple-100">
                     Image-to-Video Generation
                   </p>
-                  <p className="text-xs text-purple-700 dark:text-purple-300">
-                    {selectedImages.length}{" "}
-                    {selectedImages.length === 1 ? "image" : "images"} selected
-                    as first frame
-                  </p>
+                  {supportsFrameImages(selectedModel) ? (
+                    <div className="text-xs text-purple-700 dark:text-purple-300">
+                      {Array.from(imagePurposes.values()).filter(
+                        (p) => p === "first-frame"
+                      ).length > 0 &&
+                        `${
+                          Array.from(imagePurposes.values()).filter(
+                            (p) => p === "first-frame"
+                          ).length
+                        } first frame`}
+                      {Array.from(imagePurposes.values()).filter(
+                        (p) => p === "last-frame"
+                      ).length > 0 &&
+                        `, ${
+                          Array.from(imagePurposes.values()).filter(
+                            (p) => p === "last-frame"
+                          ).length
+                        } last frame`}
+                      {Array.from(imagePurposes.values()).filter(
+                        (p) => p === "reference-asset"
+                      ).length > 0 &&
+                        `, ${
+                          Array.from(imagePurposes.values()).filter(
+                            (p) => p === "reference-asset"
+                          ).length
+                        } asset ref${
+                          Array.from(imagePurposes.values()).filter(
+                            (p) => p === "reference-asset"
+                          ).length > 1
+                            ? "s"
+                            : ""
+                        }`}
+                      {Array.from(imagePurposes.values()).filter(
+                        (p) => p === "reference-style"
+                      ).length > 0 &&
+                        `, ${
+                          Array.from(imagePurposes.values()).filter(
+                            (p) => p === "reference-style"
+                          ).length
+                        } style ref`}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-purple-700 dark:text-purple-300">
+                      {selectedImages.length}{" "}
+                      {selectedImages.length === 1 ? "image" : "images"}{" "}
+                      selected as first frame
+                    </p>
+                  )}
                 </div>
               </div>
             )}

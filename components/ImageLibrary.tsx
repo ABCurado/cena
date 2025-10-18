@@ -2,8 +2,21 @@
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { WorkspaceImage } from "@/lib/services/types";
+import {
+  ImagePurpose,
+  isVeo31Model,
+  supportsFrameImages,
+  VideoModel,
+  WorkspaceImage,
+} from "@/lib/services/types";
 import Image from "next/image";
 import { useRef, useState } from "react";
 
@@ -13,6 +26,9 @@ interface ImageLibraryProps {
   selectedImages: number[];
   onImageSelect: (imageId: number) => void;
   onImagesChange: () => void;
+  selectedModel?: VideoModel;
+  imagePurposes?: Map<number, ImagePurpose>;
+  onImagePurposeChange?: (imageId: number, purpose: ImagePurpose) => void;
 }
 
 export function ImageLibrary({
@@ -21,10 +37,47 @@ export function ImageLibrary({
   selectedImages,
   onImageSelect,
   onImagesChange,
+  selectedModel,
+  imagePurposes,
+  onImagePurposeChange,
 }: ImageLibraryProps) {
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+
+  const showPurposeControls =
+    selectedModel &&
+    supportsFrameImages(selectedModel) &&
+    imagePurposes &&
+    onImagePurposeChange;
+
+  // Helper to get purpose label
+  const getPurposeLabel = (purpose: ImagePurpose): string => {
+    switch (purpose) {
+      case "first-frame":
+        return "First Frame";
+      case "last-frame":
+        return "Last Frame";
+      case "reference-asset":
+        return "Reference (Asset)";
+      case "reference-style":
+        return "Reference (Style)";
+    }
+  };
+
+  // Helper to get purpose badge
+  const getPurposeBadge = (purpose: ImagePurpose): string => {
+    switch (purpose) {
+      case "first-frame":
+        return "🎬";
+      case "last-frame":
+        return "🎞️";
+      case "reference-asset":
+        return "🖼️";
+      case "reference-style":
+        return "🎨";
+    }
+  };
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -129,6 +182,7 @@ export function ImageLibrary({
       <div className="grid grid-cols-2 gap-2">
         {images.map((image) => {
           const isSelected = selectedImages.includes(image.id);
+          const purpose = imagePurposes?.get(image.id);
           return (
             <Card
               key={image.id}
@@ -146,6 +200,13 @@ export function ImageLibrary({
                     height={200}
                     className="w-full h-full object-cover"
                   />
+                  {/* Purpose badge for selected images with Veo 3.1 */}
+                  {showPurposeControls && isSelected && purpose && (
+                    <div className="absolute top-2 left-2 bg-black/70 text-white text-xs px-2 py-1 rounded">
+                      {getPurposeBadge(purpose)}{" "}
+                      {getPurposeLabel(purpose).split(" ")[0]}
+                    </div>
+                  )}
                 </div>
                 <Button
                   variant="destructive"
@@ -159,6 +220,40 @@ export function ImageLibrary({
                   🗑️
                 </Button>
                 <div className="text-xs truncate mt-1">{image.name}</div>
+                {/* Purpose selector for Veo 3.1 */}
+                {showPurposeControls && isSelected && (
+                  <div className="mt-2" onClick={(e) => e.stopPropagation()}>
+                    <Select
+                      value={purpose || "first-frame"}
+                      onValueChange={(value) =>
+                        onImagePurposeChange(image.id, value as ImagePurpose)
+                      }
+                    >
+                      <SelectTrigger className="h-7 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="first-frame">
+                          🎬 First Frame
+                        </SelectItem>
+                        <SelectItem value="last-frame">
+                          🎞️ Last Frame
+                        </SelectItem>
+                        {/* Reference images only supported by Veo 3.1 */}
+                        {selectedModel && isVeo31Model(selectedModel) && (
+                          <>
+                            <SelectItem value="reference-asset">
+                              🖼️ Reference (Asset)
+                            </SelectItem>
+                            <SelectItem value="reference-style">
+                              🎨 Reference (Style)
+                            </SelectItem>
+                          </>
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
               </CardContent>
             </Card>
           );
@@ -172,9 +267,29 @@ export function ImageLibrary({
       )}
 
       {selectedImages.length > 0 && (
-        <div className="text-xs text-muted-foreground">
-          {selectedImages.length} image{selectedImages.length > 1 ? "s" : ""}{" "}
-          selected
+        <div className="space-y-2">
+          <div className="text-xs text-muted-foreground">
+            {selectedImages.length} image{selectedImages.length > 1 ? "s" : ""}{" "}
+            selected
+          </div>
+          {showPurposeControls && selectedModel && (
+            <div className="text-xs text-muted-foreground bg-blue-50 dark:bg-blue-900/20 p-2 rounded border border-blue-200 dark:border-blue-800">
+              <div className="font-semibold mb-1">
+                {isVeo31Model(selectedModel)
+                  ? "Veo 3.1 Constraints:"
+                  : "Image Constraints:"}
+              </div>
+              <ul className="list-disc list-inside space-y-0.5">
+                <li>Frame images: Max 1 first + 1 last frame</li>
+                {isVeo31Model(selectedModel) && (
+                  <>
+                    <li>References: Max 3 assets OR 1 style</li>
+                    <li>Cannot mix frame images with references</li>
+                  </>
+                )}
+              </ul>
+            </div>
+          )}
         </div>
       )}
     </div>

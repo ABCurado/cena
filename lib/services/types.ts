@@ -55,14 +55,30 @@ export type VideoModel =
   // ByteDance models
   | "omnihuman-1"
   // Google Veo models
-  | "google-veo-3-fast"
-  | "google-veo-3-fast-audio"
-  | "google-veo-3"
+  | "google-veo-3.1"
+  | "google-veo-3.1-fast"
   // KlingAI models
   | "klingai-2.5-turbo-pro"
   | "klingai-2.1-master"
   // Vidu models
   | "vidu-q1";
+
+/**
+ * Image purpose for video generation
+ */
+export type ImagePurpose =
+  | "first-frame"
+  | "last-frame"
+  | "reference-asset"
+  | "reference-style";
+
+/**
+ * Image with assigned purpose
+ */
+export interface ImageWithPurpose {
+  imageId: number;
+  purpose: ImagePurpose;
+}
 
 /**
  * Model configuration with pricing and options
@@ -81,6 +97,14 @@ export interface ModelConfig {
 }
 
 /**
+ * Image input with R2 key and purpose
+ */
+export interface ImageInput {
+  r2Key: string;
+  purpose: ImagePurpose;
+}
+
+/**
  * Options for video generation (unified interface)
  */
 export interface VideoGenerateOptions {
@@ -88,7 +112,7 @@ export interface VideoGenerateOptions {
   model: VideoModel;
   resolution?: string;
   duration?: number;
-  frameImageR2Keys?: string[]; // R2 keys of images to use as first frame
+  imageInputs?: ImageInput[]; // Images with purposes (frame or reference)
   r2Bucket?: R2Bucket;
   apiKey?: string; // Runware API key (for Cloudflare Workers)
   baseUrl?: string; // Base URL for constructing absolute image URLs
@@ -224,39 +248,37 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
   },
   // Google Veo models
   {
-    id: "google-veo-3-fast",
-    apiModel: "google:3@1",
-    name: "Google Veo 3 Fast",
-    description: "Fast Veo 3 with native audio - 1080p, 8s",
+    id: "google-veo-3.1",
+    apiModel: "google:3@2",
+    name: "Google Veo 3.1",
+    description: "Cinematic video with frame/reference images - 1080p, 8s",
+    badge: "🎬",
+    price: 1.6,
+    resolution: "1080p",
+    duration: 8,
+    resolutionOptions: [
+      "1080p (16:9)",
+      "1080p (9:16)",
+      "720p (16:9)",
+      "720p (9:16)",
+    ],
+    durationOptions: [8],
+  },
+  {
+    id: "google-veo-3.1-fast",
+    apiModel: "google:3@3",
+    name: "Google Veo 3.1 Fast",
+    description: "Fast cinematic video with audio - 1080p, 8s",
     badge: "🚀",
     price: 0.8,
     resolution: "1080p",
     duration: 8,
-    resolutionOptions: ["1080p"],
-    durationOptions: [8],
-  },
-  {
-    id: "google-veo-3-fast-audio",
-    apiModel: "google:3@1",
-    name: "Google Veo 3 Fast + Audio",
-    description: "Fast Veo 3 with enhanced audio - 1080p, 8s",
-    badge: "🎵",
-    price: 1.2,
-    resolution: "1080p",
-    duration: 8,
-    resolutionOptions: ["1080p"],
-    durationOptions: [8],
-  },
-  {
-    id: "google-veo-3",
-    apiModel: "google:3@0",
-    name: "Google Veo 3",
-    description: "State-of-the-art video gen - 720p, 8s",
-    badge: "🎬",
-    price: 1.6,
-    resolution: "720p",
-    duration: 8,
-    resolutionOptions: ["720p"],
+    resolutionOptions: [
+      "1080p (16:9)",
+      "1080p (9:16)",
+      "720p (16:9)",
+      "720p (9:16)",
+    ],
     durationOptions: [8],
   },
   // KlingAI models
@@ -421,4 +443,18 @@ export function getTagInfo(
     default:
       return null;
   }
+}
+
+/**
+ * Check if a model is Veo 3.1 (supports frame images and reference images)
+ */
+export function isVeo31Model(model: VideoModel): boolean {
+  return model === "google-veo-3.1" || model === "google-veo-3.1-fast";
+}
+
+/**
+ * Check if a model supports frame images (first/last frame)
+ */
+export function supportsFrameImages(model: VideoModel): boolean {
+  return isVeo31Model(model) || model === "minimax-hailuo-02";
 }
