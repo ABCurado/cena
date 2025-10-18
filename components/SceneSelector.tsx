@@ -44,7 +44,10 @@ export function SceneSelector({
         body: JSON.stringify({ name: newSceneName }),
       });
 
-      const data = await response.json();
+      const data = (await response.json()) as {
+        success: boolean;
+        error?: string;
+      };
 
       if (!data.success) {
         throw new Error(data.error || "Failed to create scene");
@@ -88,7 +91,10 @@ export function SceneSelector({
         }
       );
 
-      const data = await response.json();
+      const data = (await response.json()) as {
+        success: boolean;
+        error?: string;
+      };
 
       if (!data.success) {
         throw new Error(data.error || "Failed to rename scene");
@@ -129,7 +135,10 @@ export function SceneSelector({
         }
       );
 
-      const data = await response.json();
+      const data = (await response.json()) as {
+        success: boolean;
+        error?: string;
+      };
 
       if (!data.success) {
         throw new Error(data.error || "Failed to delete scene");

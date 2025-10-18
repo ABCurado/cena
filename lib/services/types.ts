@@ -49,6 +49,7 @@ export type VideoModel =
   | "wan-2.2-a14b"
   // MiniMax models
   | "minimax-hailuo-02"
+  | "minimax-3-1"
   // Seedance models
   | "seedance-1.0-pro"
   | "seedance-1.0-lite"
@@ -207,6 +208,18 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     duration: 6,
     resolutionOptions: ["768p", "1080p"],
     durationOptions: [6, 10],
+  },
+  {
+    id: "minimax-3-1",
+    apiModel: "minimax:3@1",
+    name: "MiniMax 3.1",
+    description: "Image-to-video with frame support - 1080p, 6s",
+    badge: "🎯",
+    price: 0.49,
+    resolution: "1080p",
+    duration: 6,
+    resolutionOptions: ["1080p"],
+    durationOptions: [6],
   },
   // Seedance models
   {
@@ -456,5 +469,9 @@ export function isVeo31Model(model: VideoModel): boolean {
  * Check if a model supports frame images (first/last frame)
  */
 export function supportsFrameImages(model: VideoModel): boolean {
-  return isVeo31Model(model) || model === "minimax-hailuo-02";
+  return (
+    isVeo31Model(model) ||
+    model === "minimax-hailuo-02" ||
+    model === "minimax-3-1"
+  );
 }

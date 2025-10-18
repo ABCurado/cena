@@ -4,7 +4,7 @@
  */
 
 import { generateRunwareVideo } from "../lib/services/runware";
-import { VideoModel } from "../lib/services/types";
+import { ImageInput, VideoModel } from "../lib/services/types";
 
 interface Env {
   DB: D1Database;
@@ -23,7 +23,7 @@ interface VideoTaskMessage {
   duration: number;
   workspaceId?: number;
   sceneId?: number;
-  imageR2Keys?: string[]; // R2 keys of images to use as first frame
+  imageInputs?: ImageInput[]; // Images with purposes (frame or reference)
   baseUrl?: string; // Base URL for constructing absolute image URLs
 }
 
@@ -88,7 +88,7 @@ async function processVideoTask(
     duration,
     workspaceId,
     sceneId,
-    imageR2Keys,
+    imageInputs,
     baseUrl,
   } = task;
 
@@ -118,10 +118,13 @@ async function processVideoTask(
       `[Queue Consumer] Starting video generation for task ${taskId}...`
     );
 
-    if (imageR2Keys && imageR2Keys.length > 0) {
+    if (imageInputs && imageInputs.length > 0) {
       console.log(
-        `[Queue Consumer] Using ${imageR2Keys.length} image(s) for image-to-video generation`
+        `[Queue Consumer] Using ${imageInputs.length} image(s) for video generation:`
       );
+      for (const input of imageInputs) {
+        console.log(`  - ${input.purpose}: ${input.r2Key}`);
+      }
     }
 
     const result = await generateRunwareVideo({
@@ -129,7 +132,7 @@ async function processVideoTask(
       model,
       resolution,
       duration,
-      frameImageR2Keys: imageR2Keys,
+      imageInputs,
       r2Bucket: env.R2_BUCKET,
       apiKey: env.RUNWARE_API_KEY, // Pass API key from Cloudflare Worker env
       baseUrl, // Pass base URL for image access

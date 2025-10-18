@@ -9,6 +9,7 @@ import {
   VideoGenerateOptions,
   VideoGenerationResult,
   getModelConfig,
+  isVeo31Model,
 } from "./types";
 
 interface RunwareVideoRequest {
@@ -23,9 +24,20 @@ interface RunwareVideoRequest {
   numberResults?: number;
   outputQuality?: number;
   frameImages?: Array<{
-    inputImage: string; // Runware image UUID
+    inputImage: string; // Data URI or Runware image UUID
     frame: "first" | "last";
   }>;
+  inputs?: {
+    references?: Array<{
+      image: string; // Runware image UUID
+      type: "asset" | "style";
+    }>;
+  };
+  providerSettings?: {
+    google?: {
+      generateAudio?: boolean;
+    };
+  };
 }
 
 interface RunwareImageUploadRequest {
@@ -133,6 +145,50 @@ async function prepareImageForRunware(r2Object: R2ObjectBody): Promise<string> {
 }
 
 /**
+ * Upload an image to Runware and get its UUID (for reference images)
+ */
+async function uploadImageToRunware(
+  r2Object: R2ObjectBody,
+  apiKey: string
+): Promise<string> {
+  console.log(`Uploading image to Runware (size: ${r2Object.size} bytes)`);
+
+  const dataUri = await prepareImageForRunware(r2Object);
+  const taskUUID = randomUUID();
+
+  const uploadRequest: RunwareImageUploadRequest = {
+    taskType: "imageUpload",
+    taskUUID,
+    uploadMethod: "base64",
+    image: dataUri,
+  };
+
+  const response = await fetch("https://api.runware.ai/v1", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify([uploadRequest]),
+  });
+
+  const responseData = (await response.json()) as RunwareApiResponse;
+
+  if (!response.ok || responseData.errors?.length) {
+    const errorMessage = responseData.errors?.[0]?.message || "Unknown error";
+    throw new Error(`Runware image upload error: ${errorMessage}`);
+  }
+
+  const imageUUID = responseData.data[0]?.imageUUID;
+  if (!imageUUID) {
+    throw new Error("No image UUID received from Runware");
+  }
+
+  console.log(`✅ Image uploaded to Runware with UUID: ${imageUUID}`);
+  return imageUUID;
+}
+
+/**
  * Generate a video using Runware's unified API and upload to R2
  */
 export async function generateRunwareVideo(
@@ -143,7 +199,7 @@ export async function generateRunwareVideo(
     model,
     resolution,
     duration,
-    frameImageR2Keys,
+    imageInputs,
     r2Bucket,
     apiKey,
     baseUrl,
@@ -162,40 +218,82 @@ export async function generateRunwareVideo(
       `Starting video generation with Runware (${model}, ${resolution}, ${duration}s)...`
     );
 
-    // Prepare images for frameImages parameter if provided
+    // Separate images by purpose
     let frameImages:
       | Array<{ inputImage: string; frame: "first" | "last" }>
       | undefined;
-    if (frameImageR2Keys && frameImageR2Keys.length > 0 && r2Bucket) {
-      console.log(
-        `Preparing ${frameImageR2Keys.length} reference image(s) for frameImages...`
-      );
-      frameImages = [];
+    let references:
+      | Array<{ image: string; type: "asset" | "style" }>
+      | undefined;
 
-      for (const r2Key of frameImageR2Keys) {
-        // Get R2 object
-        const r2Object = await r2Bucket.get(r2Key);
-        if (!r2Object) {
-          console.warn(`Image not found in R2: ${r2Key}`);
-          continue;
+    if (imageInputs && imageInputs.length > 0 && r2Bucket) {
+      console.log(
+        `Processing ${imageInputs.length} image input(s) with purposes...`
+      );
+
+      const frameInputs = imageInputs.filter(
+        (img) => img.purpose === "first-frame" || img.purpose === "last-frame"
+      );
+      const referenceInputs = imageInputs.filter(
+        (img) =>
+          img.purpose === "reference-asset" || img.purpose === "reference-style"
+      );
+
+      // Process frame images (first/last frame)
+      if (frameInputs.length > 0) {
+        console.log(`Processing ${frameInputs.length} frame image(s)...`);
+        frameImages = [];
+
+        for (const input of frameInputs) {
+          const r2Object = await r2Bucket.get(input.r2Key);
+          if (!r2Object) {
+            console.warn(`Image not found in R2: ${input.r2Key}`);
+            continue;
+          }
+
+          console.log(
+            `Processing frame image (${input.purpose}): ${input.r2Key}`
+          );
+          const imageDataUri = await prepareImageForRunware(r2Object);
+
+          frameImages.push({
+            inputImage: imageDataUri,
+            frame: input.purpose === "first-frame" ? "first" : "last",
+          });
         }
 
-        console.log(`Processing image from R2: ${r2Key}`);
-
-        // Convert to data URI for direct use in frameImages parameter
-        // According to Runware docs, inputImage can be a URL or data URI
-        const imageDataUri = await prepareImageForRunware(r2Object);
-
-        // Use as first frame (supporting only first frame for now)
-        frameImages.push({
-          inputImage: imageDataUri,
-          frame: "first",
-        });
+        console.log(
+          `✅ Prepared ${frameImages.length} frame image(s) for frameImages parameter`
+        );
       }
 
-      if (frameImages.length > 0) {
+      // Process reference images (asset/style)
+      if (referenceInputs.length > 0) {
         console.log(
-          `✅ Prepared ${frameImages.length} image(s) as data URIs for frameImages parameter`
+          `Processing ${referenceInputs.length} reference image(s)...`
+        );
+        references = [];
+
+        for (const input of referenceInputs) {
+          const r2Object = await r2Bucket.get(input.r2Key);
+          if (!r2Object) {
+            console.warn(`Image not found in R2: ${input.r2Key}`);
+            continue;
+          }
+
+          console.log(
+            `Uploading reference image (${input.purpose}): ${input.r2Key}`
+          );
+          const imageUUID = await uploadImageToRunware(r2Object, runwareApiKey);
+
+          references.push({
+            image: imageUUID,
+            type: input.purpose === "reference-asset" ? "asset" : "style",
+          });
+        }
+
+        console.log(
+          `✅ Prepared ${references.length} reference image(s) with UUIDs`
         );
       }
     }
@@ -211,8 +309,30 @@ export async function generateRunwareVideo(
     let width = 1280;
     let height = 720;
 
+    // Handle Veo 3.1 resolution formats (e.g., "1080p (16:9)")
+    if (isVeo31Model(model) && resolution) {
+      if (resolution.includes("1080p")) {
+        if (resolution.includes("9:16")) {
+          width = 720;
+          height = 1280;
+        } else {
+          // Default to 16:9
+          width = 1280;
+          height = 720;
+        }
+      } else if (resolution.includes("720p")) {
+        if (resolution.includes("9:16")) {
+          width = 720;
+          height = 1280;
+        } else {
+          // Default to 16:9
+          width = 1280;
+          height = 720;
+        }
+      }
+    }
     // ByteDance models (Seedance, OmniHuman) use specific resolutions
-    if (apiModel?.startsWith("bytedance:")) {
+    else if (apiModel?.startsWith("bytedance:")) {
       if (resolution === "1080p") {
         width = 1920;
         height = 1088;
@@ -238,7 +358,7 @@ export async function generateRunwareVideo(
       }
     }
 
-    // Create video generation task
+    // Build request body with optional parameters
     const requestBody: RunwareVideoRequest = {
       taskType: "videoInference",
       taskUUID: taskUUID,
@@ -249,8 +369,28 @@ export async function generateRunwareVideo(
       duration: duration,
       numberResults: 1,
       outputQuality: 99,
-      ...(frameImages && frameImages.length > 0 && { frameImages }),
     };
+
+    // Add frameImages if present
+    if (frameImages && frameImages.length > 0) {
+      requestBody.frameImages = frameImages;
+    }
+
+    // Add reference images if present
+    if (references && references.length > 0) {
+      requestBody.inputs = {
+        references,
+      };
+    }
+
+    // Add provider settings for Veo 3.1 models
+    if (isVeo31Model(model)) {
+      requestBody.providerSettings = {
+        google: {
+          generateAudio: true, // Enable audio for Veo 3.1
+        },
+      };
+    }
 
     console.log("Creating video inference task...");
     console.log("Request payload:", JSON.stringify([requestBody], null, 2));

@@ -1,4 +1,4 @@
-import { VideoModel } from "@/lib/services/types";
+import { ImagePurpose, VideoModel } from "@/lib/services/types";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextRequest, NextResponse } from "next/server";
@@ -11,7 +11,19 @@ const requestSchema = z.object({
   duration: z.number().optional(),
   workspace_id: z.number().optional(),
   scene_id: z.number().optional(), // Scene ID for organizing videos
-  image_ids: z.array(z.number()).optional(), // IDs of workspace images to use as first frame
+  image_inputs: z
+    .array(
+      z.object({
+        imageId: z.number(),
+        purpose: z.enum([
+          "first-frame",
+          "last-frame",
+          "reference-asset",
+          "reference-style",
+        ] as const),
+      })
+    )
+    .optional(), // Images with assigned purposes
 });
 
 export async function POST(request: NextRequest) {
@@ -43,7 +55,7 @@ export async function POST(request: NextRequest) {
       duration,
       workspace_id,
       scene_id,
-      image_ids,
+      image_inputs,
     } = requestSchema.parse(body);
 
     console.log(
@@ -85,21 +97,41 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Fetch R2 keys for selected images (if any)
-    let imageR2Keys: string[] = [];
-    if (image_ids && image_ids.length > 0) {
-      const placeholders = image_ids.map(() => "?").join(",");
+    // Fetch R2 keys for selected images with purposes (if any)
+    let imageInputsWithR2Keys: Array<{ r2Key: string; purpose: ImagePurpose }> =
+      [];
+    if (image_inputs && image_inputs.length > 0) {
+      const imageIds = image_inputs.map((img) => img.imageId);
+      const placeholders = imageIds.map(() => "?").join(",");
       const imagesResult = await db
         .prepare(
-          `SELECT r2_key FROM workspace_images WHERE id IN (${placeholders})`
+          `SELECT id, r2_key FROM workspace_images WHERE id IN (${placeholders})`
         )
-        .bind(...image_ids)
+        .bind(...imageIds)
         .all();
 
       if (imagesResult.results) {
-        imageR2Keys = imagesResult.results.map((row) => row.r2_key as string);
+        // Map R2 keys to purposes
+        const idToR2Key = new Map(
+          imagesResult.results.map((row) => [
+            row.id as number,
+            row.r2_key as string,
+          ])
+        );
+
+        imageInputsWithR2Keys = image_inputs
+          .map((img) => {
+            const r2Key = idToR2Key.get(img.imageId);
+            if (!r2Key) return null;
+            return { r2Key, purpose: img.purpose };
+          })
+          .filter((img) => img !== null) as Array<{
+          r2Key: string;
+          purpose: ImagePurpose;
+        }>;
+
         console.log(
-          `Selected ${imageR2Keys.length} image(s) for image-to-video generation`
+          `Selected ${imageInputsWithR2Keys.length} image(s) for video generation with purposes`
         );
       }
     }
@@ -143,7 +175,7 @@ export async function POST(request: NextRequest) {
         duration || 5,
         workspace_id || null,
         scene_id || null,
-        imageR2Keys.length,
+        imageInputsWithR2Keys.length,
         now,
         now
       )
@@ -167,7 +199,8 @@ export async function POST(request: NextRequest) {
       duration: duration || 5,
       workspaceId: workspace_id,
       sceneId: scene_id,
-      imageR2Keys: imageR2Keys.length > 0 ? imageR2Keys : undefined,
+      imageInputs:
+        imageInputsWithR2Keys.length > 0 ? imageInputsWithR2Keys : undefined,
       baseUrl, // Pass base URL so worker can construct absolute image URLs
     });
 
