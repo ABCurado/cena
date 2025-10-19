@@ -18,6 +18,16 @@ export default function WorkspacesPage() {
     name: "",
     description: "",
   });
+  const [editingWorkspace, setEditingWorkspace] = useState<Workspace | null>(
+    null
+  );
+  const [editForm, setEditForm] = useState({
+    name: "",
+    description: "",
+    emoji: "",
+  });
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const { toast } = useToast();
 
   const fetchWorkspaces = useCallback(async () => {
@@ -96,6 +106,112 @@ export default function WorkspacesPage() {
     }
   };
 
+  const handleEditWorkspace = (workspace: Workspace) => {
+    setEditingWorkspace(workspace);
+    setEditForm({
+      name: workspace.name,
+      description: workspace.description || "",
+      emoji: workspace.emoji || "🎬",
+    });
+  };
+
+  const handleUpdateWorkspace = async () => {
+    if (!editingWorkspace || !editForm.name.trim()) {
+      toast({
+        title: "Error",
+        description: "Workspace name is required",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsUpdating(true);
+    try {
+      const response = await fetch(`/api/workspaces/${editingWorkspace.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: editForm.name,
+          description: editForm.description,
+          emoji: editForm.emoji,
+        }),
+      });
+
+      const data = (await response.json()) as {
+        success: boolean;
+        error?: string;
+      };
+
+      if (!data.success) {
+        throw new Error(data.error || "Failed to update workspace");
+      }
+
+      toast({
+        title: "Success",
+        description: "Workspace updated successfully",
+      });
+
+      setEditingWorkspace(null);
+      fetchWorkspaces();
+    } catch (error) {
+      toast({
+        title: "Error",
+        description:
+          error instanceof Error ? error.message : "Failed to update workspace",
+        variant: "destructive",
+      });
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  const handleDeleteWorkspace = async (workspace: Workspace) => {
+    if (
+      !confirm(
+        `Are you sure you want to delete "${workspace.name}"? This will delete all templates, images, and video associations. This action cannot be undone.`
+      )
+    ) {
+      return;
+    }
+
+    setIsDeleting(true);
+    try {
+      const response = await fetch(`/api/workspaces/${workspace.id}`, {
+        method: "DELETE",
+      });
+
+      const data = (await response.json()) as {
+        success: boolean;
+        error?: string;
+      };
+
+      if (!data.success) {
+        throw new Error(data.error || "Failed to delete workspace");
+      }
+
+      toast({
+        title: "Success",
+        description: "Workspace deleted successfully",
+      });
+
+      fetchWorkspaces();
+    } catch (error) {
+      toast({
+        title: "Error",
+        description:
+          error instanceof Error ? error.message : "Failed to delete workspace",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleCancelEdit = () => {
+    setEditingWorkspace(null);
+    setEditForm({ name: "", description: "", emoji: "" });
+  };
+
   return (
     <div className="container mx-auto py-8 px-4">
       <div className="flex items-center justify-between mb-8">
@@ -159,6 +275,65 @@ export default function WorkspacesPage() {
         </Card>
       )}
 
+      {editingWorkspace && (
+        <Card className="mb-8 border-2 border-primary">
+          <CardHeader>
+            <CardTitle>Edit Workspace</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex gap-4 items-start">
+              <div className="flex-shrink-0">
+                <label className="text-sm font-medium mb-2 block">Emoji</label>
+                <input
+                  type="text"
+                  value={editForm.emoji}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, emoji: e.target.value })
+                  }
+                  className="w-16 h-16 text-3xl text-center border rounded-md"
+                  maxLength={2}
+                />
+              </div>
+              <div className="flex-1 space-y-4">
+                <div>
+                  <label className="text-sm font-medium mb-2 block">
+                    Workspace Name
+                  </label>
+                  <Input
+                    placeholder="Workspace name"
+                    value={editForm.name}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, name: e.target.value })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium mb-2 block">
+                    Description
+                  </label>
+                  <Textarea
+                    placeholder="Description (optional)"
+                    value={editForm.description}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, description: e.target.value })
+                    }
+                    rows={3}
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Button onClick={handleUpdateWorkspace} disabled={isUpdating}>
+                {isUpdating ? "Saving..." : "Save Changes"}
+              </Button>
+              <Button variant="outline" onClick={handleCancelEdit}>
+                Cancel
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {isLoading ? (
         <div className="text-center py-12">
           <p className="text-muted-foreground">Loading workspaces...</p>
@@ -177,7 +352,13 @@ export default function WorkspacesPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {workspaces.map((workspace) => (
-            <WorkspaceCard key={workspace.id} workspace={workspace} />
+            <WorkspaceCard
+              key={workspace.id}
+              workspace={workspace}
+              onEdit={handleEditWorkspace}
+              onDelete={handleDeleteWorkspace}
+              isDeleting={isDeleting}
+            />
           ))}
         </div>
       )}

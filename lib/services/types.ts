@@ -378,6 +378,7 @@ export interface Workspace {
   id: number;
   name: string;
   description: string | null;
+  emoji: string | null;
   thumbnail_key: string | null;
   created_at: number;
   updated_at: number;
