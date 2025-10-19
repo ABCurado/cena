@@ -159,7 +159,12 @@ export async function createWorkspace(
 export async function updateWorkspace(
   db: D1Database,
   workspaceId: number,
-  data: { name?: string; description?: string; thumbnail_key?: string }
+  data: {
+    name?: string;
+    description?: string;
+    emoji?: string;
+    thumbnail_key?: string;
+  }
 ): Promise<Workspace> {
   const now = Date.now();
 
@@ -175,6 +180,10 @@ export async function updateWorkspace(
     if (data.description !== undefined) {
       updates.push("description = ?");
       values.push(data.description);
+    }
+    if (data.emoji !== undefined) {
+      updates.push("emoji = ?");
+      values.push(data.emoji);
     }
     if (data.thumbnail_key !== undefined) {
       updates.push("thumbnail_key = ?");

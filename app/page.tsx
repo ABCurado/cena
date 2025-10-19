@@ -229,7 +229,11 @@ export default function Home() {
                     <Select
                       value={selectedResolution}
                       onValueChange={setSelectedResolution}
-                      disabled={isSubmitting}
+                      disabled={
+                        isSubmitting ||
+                        (getModelConfig(selectedModel)?.resolutionOptions
+                          .length ?? 0) <= 1
+                      }
                     >
                       <SelectTrigger id="resolution">
                         <SelectValue placeholder="Select resolution" />
@@ -255,7 +259,11 @@ export default function Home() {
                       onValueChange={(value) =>
                         setSelectedDuration(parseInt(value))
                       }
-                      disabled={isSubmitting}
+                      disabled={
+                        isSubmitting ||
+                        (getModelConfig(selectedModel)?.durationOptions
+                          .length ?? 0) <= 1
+                      }
                     >
                       <SelectTrigger id="duration">
                         <SelectValue placeholder="Select duration" />
@@ -273,18 +281,6 @@ export default function Home() {
                   </div>
                 </div>
 
-                <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-lg border">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-muted-foreground">
-                      Estimated Cost:
-                    </span>
-                    <span className="text-lg font-bold text-green-600 dark:text-green-400">
-                      $
-                      {getModelConfig(selectedModel)?.price.toFixed(2) ||
-                        "0.00"}
-                    </span>
-                  </div>
-                </div>
                 <div className="space-y-2">
                   <label htmlFor="prompt" className="text-sm font-medium">
                     Video Prompt
