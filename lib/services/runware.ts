@@ -309,8 +309,28 @@ export async function generateRunwareVideo(
     let width = 1280;
     let height = 720;
 
+    // Handle Sora resolution formats (e.g., "1792x1024 (7:4)", "1280x720 (16:9)")
+    if ((model === "sora-2" || model === "sora-2-pro-720p") && resolution) {
+      // Parse resolution format like "1792x1024 (7:4)"
+      const match = resolution.match(/^(\d+)x(\d+)/);
+      if (match) {
+        width = parseInt(match[1], 10);
+        height = parseInt(match[2], 10);
+        console.log(`Parsed Sora resolution: ${width}x${height}`);
+      }
+    }
+    // Handle MiniMax Hailuo resolution formats (e.g., "1920x1080 (16:9 Standard / Landscape)")
+    else if (model === "minimax-hailuo-02" && resolution) {
+      // Parse resolution format like "1920x1080 (16:9 Standard / Landscape)"
+      const match = resolution.match(/^(\d+)x(\d+)/);
+      if (match) {
+        width = parseInt(match[1], 10);
+        height = parseInt(match[2], 10);
+        console.log(`Parsed MiniMax resolution: ${width}x${height}`);
+      }
+    }
     // Handle Veo 3.1 resolution formats (e.g., "1080p (16:9)")
-    if (isVeo31Model(model) && resolution) {
+    else if (isVeo31Model(model) && resolution) {
       if (resolution.includes("1080p")) {
         if (resolution.includes("9:16")) {
           width = 720;

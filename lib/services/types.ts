@@ -49,7 +49,6 @@ export type VideoModel =
   | "wan-2.2-a14b"
   // MiniMax models
   | "minimax-hailuo-02"
-  | "minimax-3-1"
   // Seedance models
   | "seedance-1.0-pro"
   | "seedance-1.0-lite"
@@ -151,24 +150,24 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     id: "sora-2",
     apiModel: "openai:3@1",
     name: "Sora 2",
-    description: "OpenAI's next-gen video model - 720p, 4-12s",
+    description: "OpenAI's next-gen video model - 16:9, 4-12s",
     badge: "🎬",
     price: 0.8,
-    resolution: "720p",
+    resolution: "1280x720",
     duration: 8,
-    resolutionOptions: ["720p"],
+    resolutionOptions: ["1280x720 (16:9)"],
     durationOptions: [4, 8, 12],
   },
   {
     id: "sora-2-pro-720p",
     apiModel: "openai:3@2",
     name: "Sora 2 Pro",
-    description: "Higher-quality Sora 2 - 720p/1080p, 4-12s",
+    description: "Higher-quality Sora 2 - 7:4 & 16:9, 4-12s",
     badge: "⭐",
     price: 2.4,
-    resolution: "1080p",
+    resolution: "1792x1024",
     duration: 8,
-    resolutionOptions: ["720p", "1080p"],
+    resolutionOptions: ["1792x1024 (7:4)", "1280x720 (16:9)"],
     durationOptions: [4, 8, 12],
   },
   // Wan models
@@ -204,22 +203,13 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     description: "Dynamic theatrical visuals - 1080p, 6s",
     badge: "🌊",
     price: 0.49,
-    resolution: "1080p",
+    resolution: "1920x1080",
     duration: 6,
-    resolutionOptions: ["768p", "1080p"],
+    resolutionOptions: [
+      "1920x1080 (16:9 Standard / Landscape)",
+      "1366x768 (16:9 Standard / Landscape)",
+    ],
     durationOptions: [6, 10],
-  },
-  {
-    id: "minimax-3-1",
-    apiModel: "minimax:3@1",
-    name: "MiniMax 3.1",
-    description: "Image-to-video with frame support - 1080p, 6s",
-    badge: "🎯",
-    price: 0.49,
-    resolution: "1080p",
-    duration: 6,
-    resolutionOptions: ["1080p"],
-    durationOptions: [6],
   },
   // Seedance models
   {
@@ -470,9 +460,5 @@ export function isVeo31Model(model: VideoModel): boolean {
  * Check if a model supports frame images (first/last frame)
  */
 export function supportsFrameImages(model: VideoModel): boolean {
-  return (
-    isVeo31Model(model) ||
-    model === "minimax-hailuo-02" ||
-    model === "minimax-3-1"
-  );
+  return isVeo31Model(model) || model === "minimax-hailuo-02";
 }
