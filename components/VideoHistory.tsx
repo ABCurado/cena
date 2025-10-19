@@ -31,7 +31,7 @@ export function VideoHistory() {
 
     setLoading(true);
     try {
-      const response = await fetch(`/api/history?limit=20&offset=${offset}`);
+      const response = await fetch(`/api/history?limit=30&offset=${offset}`);
       const data = (await response.json()) as {
         success: boolean;
         data: HistoryItem[];
@@ -48,7 +48,7 @@ export function VideoHistory() {
           );
         });
         setHasMore(data.pagination.hasMore);
-        setOffset((prev) => prev + 20);
+        setOffset((prev) => prev + 30);
       }
     } catch (error) {
       console.error("Error loading history:", error);

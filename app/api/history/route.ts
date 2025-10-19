@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
 
     // Get pagination parameters from URL
     const { searchParams } = new URL(request.url);
-    const limit = parseInt(searchParams.get("limit") || "20");
+    const limit = parseInt(searchParams.get("limit") || "30");
     const offset = parseInt(searchParams.get("offset") || "0");
 
     // Fetch history from D1 (newest first)
