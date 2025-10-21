@@ -2,17 +2,25 @@
 
 import { Card, CardContent } from "@/components/ui/card";
 import { VideoTagToggle } from "@/components/VideoTagToggle";
+import { useToast } from "@/hooks/use-toast";
 import { getModelInfo, VideoRecord } from "@/lib/services/types";
+import { Trash2 } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 
 interface WorkspaceVideoHistoryProps {
   videos: VideoRecord[];
+  workspaceId: number;
 }
 
-export function WorkspaceVideoHistory({ videos }: WorkspaceVideoHistoryProps) {
+export function WorkspaceVideoHistory({
+  videos,
+  workspaceId,
+}: WorkspaceVideoHistoryProps) {
+  const { toast } = useToast();
   // Use local state to handle tag updates
   const [localVideos, setLocalVideos] = useState(videos);
+  const [deletingVideoId, setDeletingVideoId] = useState<number | null>(null);
 
   // Sync local state with prop changes (when new videos are added)
   useEffect(() => {
@@ -23,6 +31,52 @@ export function WorkspaceVideoHistory({ videos }: WorkspaceVideoHistoryProps) {
   const uniqueVideos = localVideos.filter(
     (video, index, self) => self.findIndex((v) => v.id === video.id) === index
   );
+
+  const handleDeleteVideo = async (videoId: number) => {
+    if (
+      !confirm(
+        "Remove this video from the workspace? It will remain in the main feed."
+      )
+    ) {
+      return;
+    }
+
+    setDeletingVideoId(videoId);
+    try {
+      const response = await fetch(
+        `/api/workspaces/${workspaceId}/videos/${videoId}`,
+        {
+          method: "DELETE",
+        }
+      );
+
+      const data = (await response.json()) as {
+        success: boolean;
+        error?: string;
+      };
+
+      if (!data.success) {
+        throw new Error(data.error || "Failed to remove video");
+      }
+
+      // Remove video from local state
+      setLocalVideos((prev) => prev.filter((v) => v.id !== videoId));
+
+      toast({
+        title: "Success",
+        description: "Video removed from workspace",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description:
+          error instanceof Error ? error.message : "Failed to remove video",
+        variant: "destructive",
+      });
+    } finally {
+      setDeletingVideoId(null);
+    }
+  };
 
   if (uniqueVideos.length === 0) {
     return (
@@ -91,18 +145,28 @@ export function WorkspaceVideoHistory({ videos }: WorkspaceVideoHistoryProps) {
                   )}
                 </div>
 
-                {/* Video Tags */}
-                <VideoTagToggle
-                  videoId={video.id}
-                  currentTag={video.tag}
-                  onTagUpdate={(newTag) => {
-                    setLocalVideos((prev) =>
-                      prev.map((v) =>
-                        v.id === video.id ? { ...v, tag: newTag } : v
-                      )
-                    );
-                  }}
-                />
+                {/* Video Tags and Delete Button */}
+                <div className="flex items-center justify-between gap-2">
+                  <VideoTagToggle
+                    videoId={video.id}
+                    currentTag={video.tag}
+                    onTagUpdate={(newTag) => {
+                      setLocalVideos((prev) =>
+                        prev.map((v) =>
+                          v.id === video.id ? { ...v, tag: newTag } : v
+                        )
+                      );
+                    }}
+                  />
+                  <button
+                    onClick={() => handleDeleteVideo(video.id)}
+                    disabled={deletingVideoId === video.id}
+                    className="p-2 text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50"
+                    title="Remove from workspace"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
 
                 <p className="text-sm text-muted-foreground line-clamp-3">
                   {video.prompt}

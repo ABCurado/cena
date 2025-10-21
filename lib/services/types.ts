@@ -200,7 +200,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     id: "minimax-hailuo-02",
     apiModel: "minimax:3@1",
     name: "MiniMax Hailuo 02",
-    description: "Dynamic theatrical visuals - 1080p, 6s",
+    description: "Dynamic theatrical visuals - 1080p, 6s only",
     badge: "🌊",
     price: 0.49,
     resolution: "1920x1080",
@@ -209,7 +209,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
       "1920x1080 (16:9 Standard / Landscape)",
       "1366x768 (16:9 Standard / Landscape)",
     ],
-    durationOptions: [6, 10],
+    durationOptions: [6],
   },
   // Seedance models
   {

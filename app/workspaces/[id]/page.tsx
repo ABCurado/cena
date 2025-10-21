@@ -618,7 +618,10 @@ export default function WorkspaceDetailPage() {
                 Upload Video
               </Button>
             </div>
-            <WorkspaceVideoHistory videos={workspace.videos} />
+            <WorkspaceVideoHistory
+              videos={workspace.videos}
+              workspaceId={workspaceId}
+            />
           </div>
         </div>
       </div>

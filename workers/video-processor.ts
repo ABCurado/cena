@@ -10,6 +10,7 @@ interface Env {
   DB: D1Database;
   R2_BUCKET: R2Bucket;
   RUNWARE_API_KEY: string;
+  VIDEO_QUEUE: Queue;
 }
 
 interface VideoTaskMessage {
@@ -54,22 +55,86 @@ export default {
   },
 
   /**
-   * Scheduled cron job: runs every 15 minutes to check for stuck videos
-   * Marks videos as failed if they've been processing for more than 10 minutes
+   * Scheduled cron job: runs every 15 minutes to:
+   * 1. Re-queue pending tasks older than 5 minutes
+   * 2. Mark videos as failed if they've been processing for more than 10 minutes
    */
   async scheduled(
     event: ScheduledEvent,
     env: Env,
     ctx: ExecutionContext
   ): Promise<void> {
-    console.log("[Cron] 🕐 Running stuck video check...");
+    console.log("[Cron] 🕐 Running scheduled maintenance...");
 
     try {
+      // First, re-queue orphaned pending tasks
+      console.log("[Cron] Checking for orphaned pending tasks...");
+      const requeuedCount = await requeuePendingTasks(env);
+      console.log(`[Cron] ✅ Re-queued ${requeuedCount} pending task(s)`);
+
+      // Then, fail stuck processing tasks
+      console.log("[Cron] Checking for stuck processing tasks...");
       await checkAndFailStuckVideos(env);
       console.log("[Cron] ✅ Stuck video check completed");
+
+      console.log("[Cron] ✅ Scheduled maintenance completed successfully");
     } catch (error) {
-      console.error("[Cron] ❌ Failed to check stuck videos:", error);
+      console.error(
+        "[Cron] ❌ Failed to complete scheduled maintenance:",
+        error
+      );
     }
+  },
+
+  /**
+   * HTTP fetch handler for manual triggers and health checks
+   */
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+
+    // Health check endpoint
+    if (url.pathname === "/health") {
+      return new Response(
+        JSON.stringify({
+          status: "ok",
+          timestamp: Date.now(),
+          service: "cena-video-processor",
+        }),
+        {
+          headers: { "Content-Type": "application/json" },
+        }
+      );
+    }
+
+    // Manual trigger for re-queuing pending tasks
+    if (url.pathname === "/requeue-pending" && request.method === "POST") {
+      try {
+        const count = await requeuePendingTasks(env);
+        return new Response(
+          JSON.stringify({
+            success: true,
+            message: `Re-queued ${count} pending tasks`,
+            count,
+          }),
+          {
+            headers: { "Content-Type": "application/json" },
+          }
+        );
+      } catch (error) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: error instanceof Error ? error.message : "Unknown error",
+          }),
+          {
+            status: 500,
+            headers: { "Content-Type": "application/json" },
+          }
+        );
+      }
+    }
+
+    return new Response("Not found", { status: 404 });
   },
 };
 
@@ -285,6 +350,85 @@ async function checkAndFailStuckVideos(env: Env): Promise<void> {
     );
   } catch (error) {
     console.error("[Cron] Error checking stuck videos:", error);
+    throw error;
+  }
+}
+
+/**
+ * Re-queue pending tasks that have been stuck for more than 5 minutes
+ * This handles cases where queue messages were lost or failed
+ */
+async function requeuePendingTasks(env: Env): Promise<number> {
+  const now = Date.now();
+  const fiveMinutesAgo = now - 5 * 60 * 1000; // 5 minutes in milliseconds
+
+  console.log("[Requeue] Checking for orphaned pending tasks...");
+
+  try {
+    // Find all tasks with status='pending' that were created more than 5 minutes ago
+    const orphanedTasks = await env.DB.prepare(
+      `SELECT id, user_id, prompt, model, resolution, duration, workspace_id, scene_id, image_count
+       FROM video_tasks 
+       WHERE status = "pending" 
+       AND created_at < ?`
+    )
+      .bind(fiveMinutesAgo)
+      .all();
+
+    if (!orphanedTasks.results || orphanedTasks.results.length === 0) {
+      console.log("[Requeue] No orphaned pending tasks found");
+      return 0;
+    }
+
+    console.log(
+      `[Requeue] Found ${orphanedTasks.results.length} orphaned pending task(s)`
+    );
+
+    let requeuedCount = 0;
+
+    // Re-queue each task
+    for (const task of orphanedTasks.results) {
+      const taskId = task.id as string;
+      const elapsedMinutes = Math.floor(
+        (now - (task.created_at as number)) / (60 * 1000)
+      );
+
+      console.log(
+        `[Requeue] Re-queuing task ${taskId} (pending for ${elapsedMinutes} minutes)`
+      );
+
+      try {
+        // Note: We don't have user info, so we'll use placeholder values
+        // This is a limitation but better than leaving tasks stuck
+        await env.VIDEO_QUEUE.send({
+          taskId,
+          userId: task.user_id as string,
+          username: "System", // Placeholder
+          userAvatar: "", // Placeholder
+          prompt: task.prompt as string,
+          model: task.model as VideoModel,
+          resolution: task.resolution as string,
+          duration: task.duration as number,
+          workspaceId: (task.workspace_id as number) || undefined,
+          sceneId: (task.scene_id as number) || undefined,
+          // Note: We can't re-construct imageInputs without additional database queries
+          // Tasks with images may need manual intervention
+        });
+
+        requeuedCount++;
+        console.log(`[Requeue] ✅ Task ${taskId} re-queued successfully`);
+      } catch (error) {
+        console.error(`[Requeue] ❌ Failed to re-queue task ${taskId}:`, error);
+      }
+    }
+
+    console.log(
+      `[Requeue] Successfully re-queued ${requeuedCount}/${orphanedTasks.results.length} task(s)`
+    );
+
+    return requeuedCount;
+  } catch (error) {
+    console.error("[Requeue] Error re-queuing pending tasks:", error);
     throw error;
   }
 }
