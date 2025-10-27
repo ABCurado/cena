@@ -351,7 +351,7 @@ export async function generateRunwareVideo(
         }
       }
     }
-    // ByteDance models (Seedance, OmniHuman) use specific resolutions
+    // ByteDance models (Seedance) use specific resolutions
     else if (apiModel?.startsWith("bytedance:")) {
       if (resolution === "1080p") {
         width = 1920;

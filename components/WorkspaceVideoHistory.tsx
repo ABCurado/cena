@@ -151,10 +151,14 @@ export function WorkspaceVideoHistory({
                   <VideoTagToggle
                     videoId={video.id}
                     currentTag={video.tag}
-                    onTagUpdate={(newTag) => {
+                    tagCounts={video.tagCounts}
+                    userVotedTags={video.userVotedTags}
+                    onTagUpdate={(newTag, tagCounts, userVotedTags) => {
                       setLocalVideos((prev) =>
                         prev.map((v) =>
-                          v.id === video.id ? { ...v, tag: newTag } : v
+                          v.id === video.id
+                            ? { ...v, tag: newTag, tagCounts, userVotedTags }
+                            : v
                         )
                       );
                     }}

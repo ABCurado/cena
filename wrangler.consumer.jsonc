@@ -1,6 +1,7 @@
 {
   "name": "cena-video-processor",
   "main": "workers/video-processor.ts",
+  "account_id": "7fa405517686bca61471b3c57f0012bd",
   "compatibility_date": "2025-03-25",
   "compatibility_flags": ["nodejs_compat"],
   "r2_buckets": [

@@ -6,7 +6,7 @@ import { z } from "zod";
 
 const requestSchema = z.object({
   prompt: z.string().min(1, "Prompt is required"),
-  model: z.custom<VideoModel>().default("vidu-q1"),
+  model: z.custom<VideoModel>().default("vidu-q2"),
   resolution: z.string().optional(),
   duration: z.number().optional(),
   workspace_id: z.number().optional(),

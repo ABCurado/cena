@@ -6,7 +6,17 @@ import { useState } from "react";
 interface VideoTagToggleProps {
   videoId: number;
   currentTag: VideoTag;
-  onTagUpdate?: (newTag: VideoTag) => void;
+  tagCounts: {
+    selected: number;
+    funny: number;
+    best: number;
+  };
+  userVotedTags: string[];
+  onTagUpdate?: (
+    newTag: VideoTag,
+    tagCounts: { selected: number; funny: number; best: number },
+    userVotedTags: string[]
+  ) => void;
 }
 
 const TAG_OPTIONS = [
@@ -15,34 +25,48 @@ const TAG_OPTIONS = [
     emoji: "⭐",
     label: "Selected",
     color:
-      "bg-purple-100 hover:bg-purple-200 text-purple-700 border-purple-300",
+      "bg-purple-100 hover:bg-purple-200 text-purple-700 border-purple-300 dark:bg-purple-900/30 dark:hover:bg-purple-900/40 dark:text-purple-400 dark:border-purple-800",
   },
   {
     value: "funny" as const,
     emoji: "🔥",
     label: "Funny",
     color:
-      "bg-orange-100 hover:bg-orange-200 text-orange-700 border-orange-300",
+      "bg-orange-100 hover:bg-orange-200 text-orange-700 border-orange-300 dark:bg-orange-900/30 dark:hover:bg-orange-900/40 dark:text-orange-400 dark:border-orange-800",
   },
   {
     value: "best" as const,
     emoji: "🏆",
     label: "Best",
-    color: "bg-amber-100 hover:bg-amber-200 text-amber-700 border-amber-300",
+    color: "bg-amber-100 hover:bg-amber-200 text-amber-700 border-amber-300 dark:bg-amber-900/30 dark:hover:bg-amber-900/40 dark:text-amber-400 dark:border-amber-800",
   },
 ] as const;
 
 export function VideoTagToggle({
   videoId,
   currentTag,
+  tagCounts,
+  userVotedTags,
   onTagUpdate,
 }: VideoTagToggleProps) {
-  const [tag, setTag] = useState<VideoTag>(currentTag);
+  const [counts, setCounts] = useState(tagCounts);
+  const [votedTags, setVotedTags] = useState<string[]>(userVotedTags);
   const [isLoading, setIsLoading] = useState(false);
 
   const handleToggle = async (clickedTag: "selected" | "funny" | "best") => {
-    // Toggle logic: clicking same tag removes it, clicking different tag sets it
-    const newTag = tag === clickedTag ? null : clickedTag;
+    // Optimistic update
+    const wasVoted = votedTags.includes(clickedTag);
+    const newVotedTags = wasVoted
+      ? votedTags.filter((t) => t !== clickedTag)
+      : [...votedTags, clickedTag];
+    const newCounts = {
+      ...counts,
+      [clickedTag]: wasVoted ? counts[clickedTag] - 1 : counts[clickedTag] + 1,
+    };
+
+    setVotedTags(newVotedTags);
+    setCounts(newCounts);
+    onTagUpdate?.(currentTag, newCounts, newVotedTags);
 
     setIsLoading(true);
 
@@ -50,23 +74,34 @@ export function VideoTagToggle({
       const response = await fetch(`/api/video/${videoId}/tag`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tag: newTag }),
+        body: JSON.stringify({ tag: clickedTag }),
       });
 
       const data = (await response.json()) as {
         success: boolean;
         error?: string;
+        data?: {
+          tag: string;
+          userVoted: boolean;
+          tagCounts: { selected: number; funny: number; best: number };
+          userVotedTags: string[];
+        };
       };
 
-      if (data.success) {
-        setTag(newTag);
-        onTagUpdate?.(newTag);
+      if (data.success && data.data) {
+        // Update with server response (in case of race conditions)
+        setCounts(data.data.tagCounts);
+        setVotedTags(data.data.userVotedTags);
+        onTagUpdate?.(currentTag, data.data.tagCounts, data.data.userVotedTags);
       } else {
-        throw new Error(data.error || "Failed to update tag");
+        throw new Error(data.error || "Failed to toggle tag vote");
       }
     } catch (error) {
-      console.error("Error updating tag:", error);
-      // Revert on error (optimistic UI rollback)
+      console.error("Error toggling tag vote:", error);
+      // Rollback on error
+      setVotedTags(votedTags);
+      setCounts(counts);
+      onTagUpdate?.(currentTag, counts, votedTags);
     } finally {
       setIsLoading(false);
     }
@@ -75,7 +110,8 @@ export function VideoTagToggle({
   return (
     <div className="flex gap-1">
       {TAG_OPTIONS.map((option) => {
-        const isActive = tag === option.value;
+        const isVoted = votedTags.includes(option.value);
+        const count = counts[option.value];
 
         return (
           <button
@@ -83,17 +119,23 @@ export function VideoTagToggle({
             onClick={() => handleToggle(option.value)}
             disabled={isLoading}
             className={`
-              px-2 py-1 rounded text-base font-medium border transition-all
+              flex items-center gap-1 px-2 py-1 rounded text-base font-medium border transition-all
               ${
-                isActive
+                isVoted
                   ? option.color + " ring-2 ring-offset-1 ring-current"
                   : "bg-secondary/50 hover:bg-secondary text-muted-foreground border-secondary"
               }
               ${isLoading ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}
+              hover:scale-105 active:scale-95
             `}
-            title={`${isActive ? "Remove" : "Mark as"} ${option.label}`}
+            title={`${isVoted ? "Remove vote for" : "Vote for"} ${option.label}`}
           >
             <span>{option.emoji}</span>
+            {count > 0 && (
+              <span className="text-xs font-semibold tabular-nums">
+                {count}
+              </span>
+            )}
           </button>
         );
       })}

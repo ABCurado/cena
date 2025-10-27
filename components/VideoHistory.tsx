@@ -19,6 +19,12 @@ interface HistoryItem {
   model: VideoModel | "unknown";
   tag: VideoTag;
   created_at: number;
+  tagCounts: {
+    selected: number;
+    funny: number;
+    best: number;
+  };
+  userVotedTags: string[];
 }
 
 export function VideoHistory() {
@@ -221,10 +227,14 @@ export function VideoHistory() {
                   <VideoTagToggle
                     videoId={item.id}
                     currentTag={item.tag}
-                    onTagUpdate={(newTag) => {
+                    tagCounts={item.tagCounts}
+                    userVotedTags={item.userVotedTags}
+                    onTagUpdate={(newTag, tagCounts, userVotedTags) => {
                       setItems((prev) =>
                         prev.map((i) =>
-                          i.id === item.id ? { ...i, tag: newTag } : i
+                          i.id === item.id
+                            ? { ...i, tag: newTag, tagCounts, userVotedTags }
+                            : i
                         )
                       );
                     }}

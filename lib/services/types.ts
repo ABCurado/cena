@@ -45,15 +45,14 @@ export type VideoModel =
   | "sora-2"
   | "sora-2-pro-720p"
   // Wan models
-  | "wan-2.5-preview"
+  | "wan-2.5"
   | "wan-2.2-a14b"
   // MiniMax models
   | "minimax-hailuo-02"
   // Seedance models
   | "seedance-1.0-pro"
   | "seedance-1.0-lite"
-  // ByteDance models
-  | "omnihuman-1"
+  | "seedance-1.0-pro-fast"
   // Google Veo models
   | "google-veo-3.1"
   | "google-veo-3.1-fast"
@@ -61,7 +60,13 @@ export type VideoModel =
   | "klingai-2.5-turbo-pro"
   | "klingai-2.1-master"
   // Vidu models
-  | "vidu-q1";
+  | "vidu-q2"
+  | "vidu-q2-turbo"
+  // Lightricks LTX models
+  | "ltx-2-fast"
+  | "ltx-2-pro"
+  // PixVerse models
+  | "pixverse-5";
 
 /**
  * Image purpose for video generation
@@ -94,6 +99,7 @@ export interface ModelConfig {
   duration: number;
   resolutionOptions: string[];
   durationOptions: number[];
+  preferred?: boolean; // Mark as preferred model for easier discovery
 }
 
 /**
@@ -157,6 +163,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     duration: 8,
     resolutionOptions: ["1280x720 (16:9)"],
     durationOptions: [4, 8, 12],
+    preferred: true,
   },
   {
     id: "sora-2-pro-720p",
@@ -172,16 +179,16 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
   },
   // Wan models
   {
-    id: "wan-2.5-preview",
-    apiModel: "runware:201@1",
-    name: "Wan 2.5 Preview",
-    description: "Text/image-to-video with native audio - ~10s",
+    id: "wan-2.5",
+    apiModel: "wan:2.5@0",
+    name: "Wan 2.5",
+    description: "Advanced text/image-to-video with native audio - 1080p, 5s",
     badge: "🎵",
-    price: 0.5,
-    resolution: "720p",
-    duration: 10,
-    resolutionOptions: ["720p"],
-    durationOptions: [10],
+    price: 0.738,
+    resolution: "1080p",
+    duration: 5,
+    resolutionOptions: ["1080p"],
+    durationOptions: [5],
   },
   {
     id: "wan-2.2-a14b",
@@ -235,19 +242,21 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     duration: 5,
     resolutionOptions: ["1080p"],
     durationOptions: [3, 6, 12],
+    preferred: true,
   },
-  // ByteDance OmniHuman
   {
-    id: "omnihuman-1",
-    apiModel: "bytedance:5@1",
-    name: "OmniHuman-1",
-    description: "High-fidelity human video from image + audio",
-    badge: "🎭",
-    price: 0.5,
-    resolution: "720p",
-    duration: 5,
-    resolutionOptions: ["720p"],
-    durationOptions: [5],
+    id: "seedance-1.0-pro-fast",
+    apiModel: "bytedance:2@2",
+    name: "Seedance 1.0 Pro Fast",
+    description:
+      "Accelerated Pro version with high visual quality - 1080p, 10s",
+    badge: "⚡",
+    price: 0.3177,
+    resolution: "1080p",
+    duration: 10,
+    resolutionOptions: ["1080p"],
+    durationOptions: [10],
+    preferred: true,
   },
   // Google Veo models
   {
@@ -283,6 +292,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
       "720p (9:16)",
     ],
     durationOptions: [8],
+    preferred: true,
   },
   // KlingAI models
   {
@@ -311,12 +321,64 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
   },
   // Vidu models
   {
-    id: "vidu-q1",
-    apiModel: "vidu:1@1",
-    name: "Vidu Q1",
-    description: "Built-in audio generation - 1080p, 5s",
+    id: "vidu-q2",
+    apiModel: "vidu:3@0",
+    name: "Vidu Q2",
+    description: "Enhanced video generation with improved fidelity - 1080p, 8s",
     badge: "📹",
-    price: 0.22,
+    price: 0.55,
+    resolution: "1080p",
+    duration: 8,
+    resolutionOptions: ["1080p"],
+    durationOptions: [8],
+    preferred: true,
+  },
+  {
+    id: "vidu-q2-turbo",
+    apiModel: "vidu:3@1",
+    name: "Vidu Q2 Turbo",
+    description: "Faster Q2 generation for quick iterations - 720p, 8s",
+    badge: "⚡",
+    price: 0.165,
+    resolution: "720p",
+    duration: 8,
+    resolutionOptions: ["720p"],
+    durationOptions: [8],
+  },
+  // Lightricks LTX models
+  {
+    id: "ltx-2-fast",
+    apiModel: "lightricks:2@1",
+    name: "LTX-2 Fast",
+    description: "Fast video generation with high visual fidelity - 1080p, 6s",
+    badge: "⚡",
+    price: 0.24,
+    resolution: "1080p",
+    duration: 6,
+    resolutionOptions: ["1080p"],
+    durationOptions: [6],
+  },
+  {
+    id: "ltx-2-pro",
+    apiModel: "lightricks:2@0",
+    name: "LTX-2 Pro",
+    description: "Professional-grade video with advanced features - 1080p, 6s",
+    badge: "✨",
+    price: 0.36,
+    resolution: "1080p",
+    duration: 6,
+    resolutionOptions: ["1080p"],
+    durationOptions: [6],
+  },
+  // PixVerse models
+  {
+    id: "pixverse-5",
+    apiModel: "pixverse:1@5",
+    name: "PixVerse 5",
+    description:
+      "High-quality video with multiple aspect ratio support - 1080p, 5s",
+    badge: "🎨",
+    price: 0.299,
     resolution: "1080p",
     duration: 5,
     resolutionOptions: ["1080p"],
@@ -417,6 +479,12 @@ export interface VideoRecord {
   scene_id: number | null;
   tag: VideoTag;
   created_at: number;
+  tagCounts: {
+    selected: number;
+    funny: number;
+    best: number;
+  };
+  userVotedTags: string[]; // Array of tag names the user has voted for
 }
 
 /**

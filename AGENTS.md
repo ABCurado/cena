@@ -6,7 +6,7 @@ This document provides context and guidelines for Large Language Models (LLMs) w
 
 **Cena** is a Next.js application that:
 
-1. Generates videos using 14+ AI models via Runware's unified API (Sora 2, Wan, KlingAI, Google Veo 3, MiniMax, Seedance, OmniHuman, Vidu, and more) based on text prompts and optional reference images
+1. Generates videos using 17+ AI models via Runware's unified API (Sora 2, Wan, KlingAI, Google Veo 3, MiniMax, Seedance, Vidu, LTX, PixVerse, and more) based on text prompts and optional reference images
 2. Allows users to select model, resolution, and duration with transparent pricing (defaults to highest resolution)
 3. Supports image-to-video generation with uploaded reference images as first frame
 4. Automatically uploads generated videos to Cloudflare R2
@@ -151,11 +151,11 @@ export async function POST(request: NextRequest) {
 
 ### Required Variables
 
-- `RUNWARE_API_KEY` - Runware API authentication (provides access to all 14+ models)
+- `RUNWARE_API_KEY` - Runware API authentication (provides access to all 17+ models)
 
 ### Available Models via Runware
 
-Runware provides access to 14+ video generation models through a single API:
+Runware provides access to 17+ video generation models through a single API:
 
 **OpenAI Sora Models:**
 
@@ -165,7 +165,7 @@ Runware provides access to 14+ video generation models through a single API:
 
 **Wan Models:**
 
-- **Wan 2.5 Preview** (720p, 10s) - $0.50 - Text/image-to-video with native audio
+- **Wan 2.5** (1080p, 5s) - $0.738 - Advanced text/image-to-video with native audio
 - **Wan 2.2 A14B** (480p-720p, 8s) - $0.40 - Cinematic MoE model
 
 **MiniMax Models:**
@@ -176,10 +176,7 @@ Runware provides access to 14+ video generation models through a single API:
 
 - **Seedance 1.0 Lite** (1080p, 3-12s) - $0.143
 - **Seedance 1.0 Pro** (1080p, 3-12s) - $0.484
-
-**ByteDance Models:**
-
-- **OmniHuman-1** (720p, 5s) - $0.50 - High-fidelity human video from image + audio
+- **Seedance 1.0 Pro Fast** (1080p, 10s) - $0.3177 - Accelerated version with high visual quality
 
 **Google Veo Models:**
 
@@ -194,7 +191,17 @@ Runware provides access to 14+ video generation models through a single API:
 
 **Vidu Models:**
 
-- **Vidu Q1** (1080p, 5s) - $0.22 - Built-in audio generation
+- **Vidu Q2** (1080p, 8s) - $0.55 - Enhanced video generation with improved fidelity
+- **Vidu Q2 Turbo** (720p, 8s) - $0.165 - Faster Q2 generation for quick iterations
+
+**Lightricks LTX Models:**
+
+- **LTX-2 Fast** (1080p, 6s) - $0.24 - Fast video generation with high visual fidelity
+- **LTX-2 Pro** (1080p, 6s) - $0.36 - Professional-grade video with advanced features
+
+**PixVerse Models:**
+
+- **PixVerse 5** (1080p, 5s) - $0.299 - High-quality video with multiple aspect ratio support
 
 Users can select resolution and duration options for models that support multiple configurations.
 

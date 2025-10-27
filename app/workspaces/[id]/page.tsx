@@ -9,7 +9,10 @@ import { Progress } from "@/components/ui/progress";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -44,7 +47,7 @@ export default function WorkspaceDetailPage() {
   // Form state
   const [templatePrompt, setTemplatePrompt] = useState(""); // Editable prompt from templates
   const [customPrompt, setCustomPrompt] = useState(""); // User's custom prompt
-  const [selectedModel, setSelectedModel] = useState<VideoModel>("vidu-q1");
+  const [selectedModel, setSelectedModel] = useState<VideoModel>("vidu-q2");
   const [imagePurposes, setImagePurposes] = useState<Map<number, ImagePurpose>>(
     new Map()
   );
@@ -491,11 +494,27 @@ export default function WorkspaceDetailPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {AVAILABLE_MODELS.map((model) => (
-                    <SelectItem key={model.id} value={model.id}>
-                      {model.badge} {model.name} - ${model.price}
-                    </SelectItem>
-                  ))}
+                  <SelectGroup>
+                    <SelectLabel>Preferred Models</SelectLabel>
+                    {AVAILABLE_MODELS.filter((m) => m.preferred).map(
+                      (model) => (
+                        <SelectItem key={model.id} value={model.id}>
+                          {model.badge} {model.name} - ${model.price}
+                        </SelectItem>
+                      )
+                    )}
+                  </SelectGroup>
+                  <SelectSeparator />
+                  <SelectGroup>
+                    <SelectLabel>All Models</SelectLabel>
+                    {AVAILABLE_MODELS.filter((m) => !m.preferred).map(
+                      (model) => (
+                        <SelectItem key={model.id} value={model.id}>
+                          {model.badge} {model.name} - ${model.price}
+                        </SelectItem>
+                      )
+                    )}
+                  </SelectGroup>
                 </SelectContent>
               </Select>
               {modelConfig && (
