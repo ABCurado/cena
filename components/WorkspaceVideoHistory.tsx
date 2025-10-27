@@ -109,6 +109,7 @@ export function WorkspaceVideoHistory({
                   controls
                   className="w-full h-full"
                   playsInline
+                  preload="metadata"
                 />
                 {isSelected && (
                   <div className="absolute top-2 left-2 bg-purple-500 text-white px-2 py-1 rounded text-lg">
@@ -168,9 +169,11 @@ export function WorkspaceVideoHistory({
                   </button>
                 </div>
 
-                <p className="text-sm text-muted-foreground line-clamp-3">
-                  {video.prompt}
-                </p>
+                <div className="max-h-[4.5rem] overflow-y-auto">
+                  <p className="text-sm text-muted-foreground select-text whitespace-pre-wrap">
+                    {video.prompt}
+                  </p>
+                </div>
                 <p className="text-xs text-muted-foreground">
                   {new Date(video.created_at).toLocaleDateString()}
                 </p>

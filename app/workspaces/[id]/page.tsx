@@ -454,7 +454,7 @@ export default function WorkspaceDetailPage() {
                 onChange={(e) => setTemplatePrompt(e.target.value)}
                 rows={4}
                 disabled={isGenerating}
-                className="bg-secondary/20"
+                className="bg-secondary/20 resize-none overflow-y-auto"
               />
             </div>
 
@@ -473,6 +473,7 @@ export default function WorkspaceDetailPage() {
                 onChange={(e) => setCustomPrompt(e.target.value)}
                 rows={3}
                 disabled={isGenerating}
+                className="resize-none overflow-y-auto"
               />
             </div>
 
