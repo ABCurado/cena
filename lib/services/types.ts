@@ -350,25 +350,35 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     id: "ltx-2-fast",
     apiModel: "lightricks:2@1",
     name: "LTX-2 Fast",
-    description: "Fast video generation with high visual fidelity - 1080p, 6s",
+    description:
+      "Fast video generation with high visual fidelity - 1080p/1440p/4K, 6-10s",
     badge: "⚡",
     price: 0.24,
-    resolution: "1080p",
+    resolution: "1920x1080",
     duration: 6,
-    resolutionOptions: ["1080p"],
-    durationOptions: [6],
+    resolutionOptions: [
+      "1920x1080 (1080p)",
+      "2560x1440 (1440p)",
+      "3840x2160 (4K)",
+    ],
+    durationOptions: [6, 8, 10],
   },
   {
     id: "ltx-2-pro",
     apiModel: "lightricks:2@0",
     name: "LTX-2 Pro",
-    description: "Professional-grade video with advanced features - 1080p, 6s",
+    description:
+      "Professional-grade video with advanced features - 1080p/1440p/4K, 6-10s",
     badge: "✨",
     price: 0.36,
-    resolution: "1080p",
+    resolution: "1920x1080",
     duration: 6,
-    resolutionOptions: ["1080p"],
-    durationOptions: [6],
+    resolutionOptions: [
+      "1920x1080 (1080p)",
+      "2560x1440 (1440p)",
+      "3840x2160 (4K)",
+    ],
+    durationOptions: [6, 8, 10],
   },
   // PixVerse models
   {

@@ -305,6 +305,16 @@ export async function generateRunwareVideo(
     const modelConfig = getModelConfig(model);
     const apiModel = modelConfig?.apiModel;
 
+    if (!apiModel) {
+      throw new Error(
+        `Model configuration not found for: ${model}. Please check AVAILABLE_MODELS in types.ts`
+      );
+    }
+
+    console.log(
+      `Using model AIR identifier: ${apiModel} for internal model ID: ${model}`
+    );
+
     // Convert resolution to width/height based on model requirements
     let width = 1280;
     let height = 720;
@@ -327,6 +337,16 @@ export async function generateRunwareVideo(
         width = parseInt(match[1], 10);
         height = parseInt(match[2], 10);
         console.log(`Parsed MiniMax resolution: ${width}x${height}`);
+      }
+    }
+    // Handle LTX resolution formats (e.g., "1920x1080 (1080p)", "2560x1440 (1440p)", "3840x2160 (4K)")
+    else if ((model === "ltx-2-fast" || model === "ltx-2-pro") && resolution) {
+      // Parse resolution format like "1920x1080 (1080p)"
+      const match = resolution.match(/^(\d+)x(\d+)/);
+      if (match) {
+        width = parseInt(match[1], 10);
+        height = parseInt(match[2], 10);
+        console.log(`Parsed LTX resolution: ${width}x${height}`);
       }
     }
     // Handle Veo 3.1 resolution formats (e.g., "1080p (16:9)")
@@ -363,7 +383,13 @@ export async function generateRunwareVideo(
     }
     // Standard resolution mapping for other models
     else {
-      if (resolution === "1080p") {
+      // Try to parse as explicit WxH format first (handles any "WxH (description)" format)
+      const explicitMatch = resolution?.match(/^(\d+)x(\d+)/);
+      if (explicitMatch) {
+        width = parseInt(explicitMatch[1], 10);
+        height = parseInt(explicitMatch[2], 10);
+        console.log(`Parsed explicit resolution: ${width}x${height}`);
+      } else if (resolution === "1080p") {
         width = 1920;
         height = 1080;
       } else if (resolution === "768p") {
