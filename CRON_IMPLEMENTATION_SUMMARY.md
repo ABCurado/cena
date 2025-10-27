@@ -9,6 +9,7 @@ A scheduled cron job that runs **every 15 minutes** to automatically detect and 
 ## 🎯 Problem Solved
 
 Videos that get stuck in "processing" status (due to API failures, network issues, or crashes) would remain indefinitely, causing:
+
 - ❌ Users unable to generate new videos (hitting concurrent limit)
 - ❌ Confusion about video status
 - ❌ No way to recover or retry
@@ -22,11 +23,14 @@ Videos that get stuck in "processing" status (due to API failures, network issue
 ### Files Modified
 
 #### 1. `workers/video-processor.ts`
+
 **Added:**
+
 - `scheduled()` event handler for cron triggers
 - `checkAndFailStuckVideos()` function to query and update stuck tasks
 
 **Key code:**
+
 ```typescript
 async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
   console.log("[Cron] 🕐 Running stuck video check...");
@@ -35,18 +39,18 @@ async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise
 
 async function checkAndFailStuckVideos(env: Env): Promise<void> {
   const tenMinutesAgo = Date.now() - (10 * 60 * 1000);
-  
+
   // Find stuck tasks
   const stuckTasks = await env.DB.prepare(
-    `SELECT * FROM video_tasks 
+    `SELECT * FROM video_tasks
      WHERE status = "processing" AND created_at < ?`
   ).bind(tenMinutesAgo).all();
-  
+
   // Mark each as failed
   for (const task of stuckTasks.results) {
     await env.DB.prepare(
-      `UPDATE video_tasks 
-       SET status = "failed", 
+      `UPDATE video_tasks
+       SET status = "failed",
            error_message = "Video generation timed out after X minutes"
        WHERE id = ?`
     ).bind(task.id).run();
@@ -55,7 +59,9 @@ async function checkAndFailStuckVideos(env: Env): Promise<void> {
 ```
 
 #### 2. `wrangler.consumer.jsonc`
+
 **Added:**
+
 ```jsonc
 {
   "triggers": {
@@ -100,7 +106,7 @@ Deployed cena-video-processor triggers (8.44 sec)
 ### Decision Logic
 
 ```
-IF video.status == "processing" 
+IF video.status == "processing"
    AND (now - video.created_at) > 10 minutes
 THEN
    SET status = "failed"
@@ -120,6 +126,7 @@ npx wrangler tail cena-video-processor
 ```
 
 Look for log lines starting with `[Cron]`:
+
 - `[Cron] 🕐 Running stuck video check...`
 - `[Cron] No stuck videos found` (good!)
 - `[Cron] Found X stuck video(s)` (if any exist)
@@ -130,6 +137,7 @@ Look for log lines starting with `[Cron]`:
 To verify it works without waiting 15 minutes, you can:
 
 1. **Create a test stuck video:**
+
    ```bash
    npx wrangler d1 execute cena-history --command "
    INSERT INTO video_tasks (id, user_id, prompt, model, resolution, duration, status, created_at, updated_at)
@@ -137,7 +145,7 @@ To verify it works without waiting 15 minutes, you can:
      'test-stuck-$(date +%s)',
      'test-user-id',
      'Test stuck video',
-     'vidu-q1',
+     'vidu-q2',
      '1080p',
      5,
      'processing',
@@ -152,8 +160,8 @@ To verify it works without waiting 15 minutes, you can:
 3. **Verify it was marked as failed:**
    ```bash
    npx wrangler d1 execute cena-history --command "
-   SELECT id, status, error_message FROM video_tasks 
-   WHERE user_id = 'test-user-id' 
+   SELECT id, status, error_message FROM video_tasks
+   WHERE user_id = 'test-user-id'
    ORDER BY created_at DESC LIMIT 1;
    "
    ```
@@ -165,6 +173,7 @@ To verify it works without waiting 15 minutes, you can:
 ### Normal Operation (No Stuck Videos)
 
 Cron runs every 15 minutes and finds nothing:
+
 ```
 [Cron] 🕐 Running stuck video check...
 [Cron] Checking for videos processing longer than 10 minutes...
@@ -189,6 +198,7 @@ Cron runs every 15 minutes and finds nothing:
 ### User Experience
 
 When a video is marked as failed by the cron:
+
 1. ✅ Frontend polling detects status change to "failed"
 2. ✅ Toast notification: "Video failed ❌"
 3. ✅ Error message shown: "Video generation timed out after X minutes"
@@ -224,10 +234,11 @@ When a video is marked as failed by the cron:
 
 ```typescript
 // Change from 10 to 15 minutes
-const fifteenMinutesAgo = now - (15 * 60 * 1000);
+const fifteenMinutesAgo = now - 15 * 60 * 1000;
 ```
 
 Then redeploy:
+
 ```bash
 npx wrangler deploy --config wrangler.consumer.jsonc
 ```
@@ -250,12 +261,14 @@ npx wrangler deploy --config wrangler.consumer.jsonc
 ### Regular Monitoring
 
 Check logs weekly to see if there are patterns:
+
 ```bash
 # Review last 24 hours of cron logs
 npx wrangler tail cena-video-processor --format pretty
 ```
 
 **Questions to ask:**
+
 - Are many videos timing out? → Consider increasing timeout threshold
 - Are specific models timing out? → Investigate Runware API for that model
 - Are timeouts clustered at certain times? → Could indicate API issues
@@ -263,6 +276,7 @@ npx wrangler tail cena-video-processor --format pretty
 ### Adjusting Thresholds
 
 If you notice:
+
 - **Many false positives** (videos marked as failed but would have completed) → Increase timeout to 12-15 minutes
 - **Videos hanging for too long** → Decrease timeout to 8 minutes or increase check frequency to every 10 minutes
 
@@ -279,9 +293,11 @@ If you notice:
 ## ✨ Summary
 
 **What you asked for:**
+
 > "Add a cron that every 15 minutes makes sure there are no videos processing for more than 10 minutes else sets the status to failed"
 
 **What was delivered:**
+
 - ✅ Cron job running every 15 minutes
 - ✅ Checks for videos processing > 10 minutes
 - ✅ Marks them as failed with descriptive error message
@@ -302,4 +318,3 @@ npx wrangler tail cena-video-processor
 ```
 
 No further action needed - it will handle stuck videos automatically! 🚀
-

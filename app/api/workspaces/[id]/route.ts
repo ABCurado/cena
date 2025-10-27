@@ -4,6 +4,7 @@ import {
   getWorkspace,
   updateWorkspace,
 } from "@/lib/services/workspaces";
+import { auth } from "@clerk/nextjs/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -37,6 +38,9 @@ export async function GET(
       );
     }
 
+    // Get current user (may be null if not authenticated)
+    const { userId } = await auth();
+
     const { id } = await params;
     const workspaceId = parseInt(id);
     if (isNaN(workspaceId)) {
@@ -51,7 +55,7 @@ export async function GET(
     const sceneIdParam = searchParams.get("sceneId");
     const sceneId = sceneIdParam ? parseInt(sceneIdParam) : undefined;
 
-    const workspace = await getWorkspace(db, workspaceId, sceneId);
+    const workspace = await getWorkspace(db, workspaceId, sceneId, userId);
 
     if (!workspace) {
       return NextResponse.json(

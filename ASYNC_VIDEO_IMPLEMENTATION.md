@@ -186,7 +186,7 @@ npm run deploy
     "id": "uuid",
     "status": "processing",
     "prompt": "...",
-    "model": "vidu-q1",
+    "model": "vidu-q2",
     "videoUrl": null,
     "error": null,
     "createdAt": 1234567890,

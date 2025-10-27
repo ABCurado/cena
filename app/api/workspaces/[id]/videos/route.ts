@@ -33,7 +33,7 @@ export async function GET(
 
     const videos = await db
       .prepare(
-        "SELECT * FROM video_history WHERE workspace_id = ? ORDER BY CASE WHEN tag = 'selected' THEN 0 ELSE 1 END, created_at DESC LIMIT 50"
+        "SELECT * FROM video_history WHERE workspace_id = ? ORDER BY CASE WHEN tag = 'selected' THEN 0 ELSE 1 END, created_at DESC LIMIT 60"
       )
       .bind(workspaceId)
       .all();

@@ -6,7 +6,7 @@ This document provides context and guidelines for Large Language Models (LLMs) w
 
 **Cena** is a Next.js application that:
 
-1. Generates videos using 14+ AI models via Runware's unified API (Sora 2, Wan, KlingAI, Google Veo 3, MiniMax, Seedance, OmniHuman, Vidu, and more) based on text prompts and optional reference images
+1. Generates videos using 17+ AI models via Runware's unified API (Sora 2, Wan, KlingAI, Google Veo 3, MiniMax, Seedance, Vidu, LTX, PixVerse, and more) based on text prompts and optional reference images
 2. Allows users to select model, resolution, and duration with transparent pricing (defaults to highest resolution)
 3. Supports image-to-video generation with uploaded reference images as first frame
 4. Automatically uploads generated videos to Cloudflare R2
@@ -151,11 +151,11 @@ export async function POST(request: NextRequest) {
 
 ### Required Variables
 
-- `RUNWARE_API_KEY` - Runware API authentication (provides access to all 14+ models)
+- `RUNWARE_API_KEY` - Runware API authentication (provides access to all 17+ models)
 
 ### Available Models via Runware
 
-Runware provides access to 14+ video generation models through a single API:
+Runware provides access to 17+ video generation models through a single API:
 
 **OpenAI Sora Models:**
 
@@ -165,7 +165,7 @@ Runware provides access to 14+ video generation models through a single API:
 
 **Wan Models:**
 
-- **Wan 2.5 Preview** (720p, 10s) - $0.50 - Text/image-to-video with native audio
+- **Wan 2.5** (1080p, 5s) - $0.738 - Advanced text/image-to-video with native audio
 - **Wan 2.2 A14B** (480p-720p, 8s) - $0.40 - Cinematic MoE model
 
 **MiniMax Models:**
@@ -176,10 +176,7 @@ Runware provides access to 14+ video generation models through a single API:
 
 - **Seedance 1.0 Lite** (1080p, 3-12s) - $0.143
 - **Seedance 1.0 Pro** (1080p, 3-12s) - $0.484
-
-**ByteDance Models:**
-
-- **OmniHuman-1** (720p, 5s) - $0.50 - High-fidelity human video from image + audio
+- **Seedance 1.0 Pro Fast** (1080p, 10s) - $0.3177 - Accelerated version with high visual quality
 
 **Google Veo Models:**
 
@@ -194,7 +191,17 @@ Runware provides access to 14+ video generation models through a single API:
 
 **Vidu Models:**
 
-- **Vidu Q1** (1080p, 5s) - $0.22 - Built-in audio generation
+- **Vidu Q2** (1080p, 8s) - $0.55 - Enhanced video generation with improved fidelity
+- **Vidu Q2 Turbo** (720p, 8s) - $0.165 - Faster Q2 generation for quick iterations
+
+**Lightricks LTX Models:**
+
+- **LTX-2 Fast** (1080p/1440p/4K, 6-10s) - $0.24 - Fast video generation with high visual fidelity
+- **LTX-2 Pro** (1080p/1440p/4K, 6-10s) - $0.36 - Professional-grade video with advanced features
+
+**PixVerse Models:**
+
+- **PixVerse 5** (1080p, 5s) - $0.299 - High-quality video with multiple aspect ratio support
 
 Users can select resolution and duration options for models that support multiple configurations.
 
@@ -264,17 +271,91 @@ The app supports image-to-video generation using uploaded reference images:
 
 When Runware adds new models to their API:
 
-1. **Update types**: Add the new model to `VideoModel` type in `lib/services/types.ts`
-2. **Update model list**: Add model configuration to `AVAILABLE_MODELS` array including:
-   - Model ID and API identifier
+1. **Find model information**: See "Model Information Resources" section below
+2. **Update types**: Add the new model to `VideoModel` type in `lib/services/types.ts`
+3. **Update model list**: Add model configuration to `AVAILABLE_MODELS` array including:
+   - Model ID and API identifier (AIR format: `provider:id@version`)
    - Display name and description
    - Badge emoji
    - Price per video
-   - Available resolution options
+   - Available resolution options (use explicit "WxH (description)" format)
    - Available duration options
-3. **Update documentation**: Add the new model to this file
+4. **Update resolution parsing** (if needed): Add resolution parsing logic in `lib/services/runware.ts` if the model uses a non-standard format
+5. **Update documentation**: Add the new model to this file
 
 No service file changes needed - Runware handles all models through the same API!
+
+### Model Information Resources
+
+When adding or troubleshooting AI video models, use these official Runware resources:
+
+#### Primary Sources
+
+1. **Runware Models Directory** - https://runware.ai/models#video-featured
+
+   - Browse all available video models with visual examples
+   - See model AIR identifiers (e.g., `lightricks:2@0`)
+   - Check popularity metrics and model capabilities
+   - Access direct links to Playground for testing
+
+2. **Runware API Documentation** - https://runware.ai/docs/en/video-inference/api-reference
+
+   - Complete API reference with all parameters
+   - Request/response examples
+   - Model-specific requirements and limitations
+
+3. **Provider-Specific Documentation**
+   - OpenAI Sora: https://runware.ai/docs/en/providers/openai
+   - Lightricks LTX: https://runware.ai/docs/en/providers/lightricks
+   - Google Veo: https://runware.ai/docs/en/providers/google
+   - KlingAI: https://runware.ai/docs/en/providers/klingai
+   - ByteDance (Seedance): https://runware.ai/docs/en/providers/bytedance
+   - MiniMax: https://runware.ai/docs/en/providers/minimax
+   - Vidu: https://runware.ai/docs/en/providers/vidu
+   - PixVerse: https://runware.ai/docs/en/providers/pixverse
+   - Wan: https://runware.ai/docs/en/providers/wan
+
+#### What to Look For
+
+When adding or verifying a model, gather:
+
+- **AIR Identifier**: Format is `provider:id@version` (e.g., `lightricks:2@0`)
+- **Supported Resolutions**: Exact width×height values (e.g., 1920×1080, 2560×1440)
+- **Duration Options**: Available video lengths in seconds (e.g., 6, 8, 10)
+- **Special Features**: Frame images, reference images, audio generation, etc.
+- **Pricing**: Cost per video generation (check latest pricing page)
+- **Rate Limits**: Any model-specific rate limiting or quotas
+
+#### Troubleshooting Model Errors
+
+If you encounter model-related errors:
+
+1. **"Invalid value for 'model' parameter"**
+
+   - Verify the AIR identifier matches exactly (case-sensitive)
+   - Check https://runware.ai/models#video-featured for the correct identifier
+   - Ensure `AVAILABLE_MODELS` in `types.ts` has the correct `apiModel` value
+
+2. **"Unsupported resolution/duration"**
+
+   - Check provider-specific docs for supported values
+   - Verify resolution parsing logic in `runware.ts` for that model
+   - Ensure width×height values match model requirements exactly
+
+3. **"Model not found" or timeout errors**
+   - Model may be temporarily unavailable
+   - Check Runware status page or Discord for outages
+   - Try a different model from the same provider
+
+#### Testing New Models
+
+Before deploying:
+
+1. Test in Runware Playground first: https://my.runware.ai/playground/videoInference
+2. Use the exact AIR identifier from the models page
+3. Test all resolution and duration combinations
+4. Verify pricing matches documentation
+5. Check if model supports frame/reference images (if needed)
 
 ### Changing Storage Behavior
 

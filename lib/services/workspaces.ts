@@ -44,7 +44,8 @@ export async function getWorkspaces(db: D1Database): Promise<Workspace[]> {
 export async function getWorkspace(
   db: D1Database,
   workspaceId: number,
-  sceneId?: number
+  sceneId?: number,
+  userId?: string | null
 ): Promise<WorkspaceWithDetails | null> {
   try {
     // Get workspace
@@ -86,7 +87,10 @@ export async function getWorkspace(
     if (sceneId) {
       videosResult = await db
         .prepare(
-          "SELECT DISTINCT * FROM video_history WHERE workspace_id = ? AND scene_id = ? ORDER BY CASE WHEN tag = 'selected' THEN 0 ELSE 1 END, created_at DESC"
+          `SELECT DISTINCT vh.*
+          FROM video_history vh
+          WHERE vh.workspace_id = ? AND vh.scene_id = ?
+          ORDER BY CASE WHEN vh.tag = 'selected' THEN 0 ELSE 1 END, vh.created_at DESC`
         )
         .bind(workspaceId, sceneId)
         .all();
@@ -94,18 +98,66 @@ export async function getWorkspace(
       // No scene filter - get all videos
       videosResult = await db
         .prepare(
-          "SELECT DISTINCT * FROM video_history WHERE workspace_id = ? ORDER BY CASE WHEN tag = 'selected' THEN 0 ELSE 1 END, created_at DESC"
+          `SELECT DISTINCT vh.*
+          FROM video_history vh
+          WHERE vh.workspace_id = ?
+          ORDER BY CASE WHEN vh.tag = 'selected' THEN 0 ELSE 1 END, vh.created_at DESC`
         )
         .bind(workspaceId)
         .all();
     }
+
+    // For each video, get tag vote counts and user's votes
+    const videosWithVotes = await Promise.all(
+      (videosResult.results || []).map(async (video: any) => {
+        // Get vote counts for each tag
+        const voteCounts = await db
+          .prepare(
+            `SELECT tag, COUNT(*) as count 
+             FROM video_tag_votes 
+             WHERE video_id = ? 
+             GROUP BY tag`
+          )
+          .bind(video.id)
+          .all();
+
+        const tagCounts: Record<string, number> = {
+          selected: 0,
+          funny: 0,
+          best: 0,
+        };
+        (voteCounts.results || []).forEach((row: any) => {
+          tagCounts[row.tag] = row.count;
+        });
+
+        // Get user's voted tags if authenticated
+        let userVotedTags: string[] = [];
+        if (userId) {
+          const userVotes = await db
+            .prepare(
+              "SELECT tag FROM video_tag_votes WHERE video_id = ? AND user_id = ?"
+            )
+            .bind(video.id, userId)
+            .all();
+          userVotedTags = (userVotes.results || []).map(
+            (row: any) => row.tag
+          );
+        }
+
+        return {
+          ...video,
+          tagCounts,
+          userVotedTags,
+        };
+      })
+    );
 
     const workspace: WorkspaceWithDetails = {
       ...(workspaceResult as unknown as Workspace),
       scenes: (scenesResult.results || []) as unknown as Scene[],
       templates: (templatesResult.results || []) as unknown as PromptTemplate[],
       images: (imagesResult.results || []) as unknown as WorkspaceImage[],
-      videos: (videosResult.results || []) as unknown as VideoRecord[],
+      videos: videosWithVotes as unknown as VideoRecord[],
     };
 
     return workspace;

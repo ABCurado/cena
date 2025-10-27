@@ -26,6 +26,8 @@ export function SceneSelector({
   const [newSceneName, setNewSceneName] = useState("");
   const [editingSceneId, setEditingSceneId] = useState<number | null>(null);
   const [editingName, setEditingName] = useState("");
+  const [editingDescription, setEditingDescription] = useState(false);
+  const [descriptionValue, setDescriptionValue] = useState("");
 
   const handleCreateScene = async () => {
     if (!newSceneName.trim()) {
@@ -168,6 +170,60 @@ export function SceneSelector({
     }
   };
 
+  const handleUpdateDescription = async () => {
+    if (!currentSceneId) return;
+
+    try {
+      const response = await fetch(
+        `/api/workspaces/${workspaceId}/scenes/${currentSceneId}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ description: descriptionValue }),
+        }
+      );
+
+      const data = (await response.json()) as {
+        success: boolean;
+        error?: string;
+      };
+
+      if (!data.success) {
+        throw new Error(data.error || "Failed to update description");
+      }
+
+      toast({
+        title: "Success",
+        description: "Scene description updated",
+      });
+
+      setEditingDescription(false);
+      onScenesChange();
+    } catch (error) {
+      toast({
+        title: "Error",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Failed to update description",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleStartEditingDescription = () => {
+    const currentScene = scenes.find((s) => s.id === currentSceneId);
+    if (currentScene) {
+      setDescriptionValue(currentScene.description || "");
+      setEditingDescription(true);
+    }
+  };
+
+  const handleCancelEditingDescription = () => {
+    setEditingDescription(false);
+    setDescriptionValue("");
+  };
+
   return (
     <div className="border-b mb-8">
       <div className="flex items-center gap-2 overflow-x-auto pb-2">
@@ -211,7 +267,7 @@ export function SceneSelector({
                 </Button>
               </div>
             ) : (
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1 group">
                 <button
                   onClick={() => onSceneSelect(scene.id)}
                   className={`px-4 py-2 rounded-lg transition-colors whitespace-nowrap ${
@@ -227,7 +283,7 @@ export function SceneSelector({
                     </span>
                   )}
                 </button>
-                <div className="flex gap-1">
+                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
                   <Button
                     size="sm"
                     variant="ghost"
@@ -306,6 +362,70 @@ export function SceneSelector({
           </Button>
         )}
       </div>
+
+      {/* Scene Description Section */}
+      {currentSceneId && (
+        <div className="mt-4 pb-4">
+          {editingDescription ? (
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-muted-foreground">
+                Scene Description
+              </label>
+              <textarea
+                value={descriptionValue}
+                onChange={(e) => setDescriptionValue(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    handleCancelEditingDescription();
+                  }
+                }}
+                placeholder="Add a description for this scene..."
+                className="w-full px-3 py-2 text-sm border rounded-lg bg-background resize-none focus:outline-none focus:ring-2 focus:ring-ring"
+                rows={2}
+                autoFocus
+              />
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  onClick={handleUpdateDescription}
+                  className="h-7"
+                >
+                  Save
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleCancelEditingDescription}
+                  className="h-7"
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div
+              onClick={handleStartEditingDescription}
+              className="cursor-pointer group/desc"
+            >
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-sm font-medium text-muted-foreground">
+                  Scene Description
+                </label>
+                <span className="text-xs text-muted-foreground opacity-0 group-hover/desc:opacity-100 transition-opacity">
+                  Click to edit
+                </span>
+              </div>
+              <div className="text-sm text-muted-foreground px-3 py-2 rounded-lg bg-secondary/30 hover:bg-secondary/50 transition-colors min-h-[2.5rem] flex items-center">
+                {scenes.find((s) => s.id === currentSceneId)?.description || (
+                  <span className="italic opacity-70">
+                    No description yet. Click to add one.
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

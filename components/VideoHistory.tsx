@@ -2,8 +2,10 @@
 
 import { Card, CardContent } from "@/components/ui/card";
 import { VideoTagToggle } from "@/components/VideoTagToggle";
+import { useToast } from "@/hooks/use-toast";
 import { getModelInfo, VideoModel, VideoTag } from "@/lib/services/types";
-import { Loader2 } from "lucide-react";
+import { useUser } from "@clerk/nextjs";
+import { Loader2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 interface HistoryItem {
@@ -17,21 +19,33 @@ interface HistoryItem {
   model: VideoModel | "unknown";
   tag: VideoTag;
   created_at: number;
+  tagCounts: {
+    selected: number;
+    funny: number;
+    best: number;
+  };
+  userVotedTags: string[];
 }
 
 export function VideoHistory() {
+  const { user } = useUser();
+  const { toast } = useToast();
   const [items, setItems] = useState<HistoryItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [offset, setOffset] = useState(0);
+  const [deletingVideoId, setDeletingVideoId] = useState<number | null>(null);
   const observerTarget = useRef<HTMLDivElement>(null);
+
+  // Check if user is admin
+  const isAdmin = user?.publicMetadata?.admin === true;
 
   const loadMore = useCallback(async () => {
     if (loading || !hasMore) return;
 
     setLoading(true);
     try {
-      const response = await fetch(`/api/history?limit=20&offset=${offset}`);
+      const response = await fetch(`/api/history?limit=30&offset=${offset}`);
       const data = (await response.json()) as {
         success: boolean;
         data: HistoryItem[];
@@ -48,7 +62,7 @@ export function VideoHistory() {
           );
         });
         setHasMore(data.pagination.hasMore);
-        setOffset((prev) => prev + 20);
+        setOffset((prev) => prev + 30);
       }
     } catch (error) {
       console.error("Error loading history:", error);
@@ -85,6 +99,49 @@ export function VideoHistory() {
     loadMore();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const handleDeleteVideo = async (videoId: number) => {
+    if (
+      !confirm(
+        "Permanently delete this video? This action cannot be undone and will remove the video from all workspaces and storage."
+      )
+    ) {
+      return;
+    }
+
+    setDeletingVideoId(videoId);
+    try {
+      const response = await fetch(`/api/videos/${videoId}`, {
+        method: "DELETE",
+      });
+
+      const data = (await response.json()) as {
+        success: boolean;
+        error?: string;
+      };
+
+      if (!data.success) {
+        throw new Error(data.error || "Failed to delete video");
+      }
+
+      // Remove video from local state
+      setItems((prev) => prev.filter((v) => v.id !== videoId));
+
+      toast({
+        title: "Success",
+        description: "Video deleted permanently",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description:
+          error instanceof Error ? error.message : "Failed to delete video",
+        variant: "destructive",
+      });
+    } finally {
+      setDeletingVideoId(null);
+    }
+  };
 
   const formatDate = (timestamp: number) => {
     const date = new Date(timestamp);
@@ -165,18 +222,34 @@ export function VideoHistory() {
                     })()}
                 </div>
 
-                {/* Video Tags */}
-                <VideoTagToggle
-                  videoId={item.id}
-                  currentTag={item.tag}
-                  onTagUpdate={(newTag) => {
-                    setItems((prev) =>
-                      prev.map((i) =>
-                        i.id === item.id ? { ...i, tag: newTag } : i
-                      )
-                    );
-                  }}
-                />
+                {/* Video Tags and Admin Delete */}
+                <div className="flex items-center justify-between gap-2">
+                  <VideoTagToggle
+                    videoId={item.id}
+                    currentTag={item.tag}
+                    tagCounts={item.tagCounts}
+                    userVotedTags={item.userVotedTags}
+                    onTagUpdate={(newTag, tagCounts, userVotedTags) => {
+                      setItems((prev) =>
+                        prev.map((i) =>
+                          i.id === item.id
+                            ? { ...i, tag: newTag, tagCounts, userVotedTags }
+                            : i
+                        )
+                      );
+                    }}
+                  />
+                  {isAdmin && (
+                    <button
+                      onClick={() => handleDeleteVideo(item.id)}
+                      disabled={deletingVideoId === item.id}
+                      className="p-2 text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50"
+                      title="Delete video permanently (Admin)"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
 
                 {/* Prompt */}
                 <div className="max-h-[4.5rem] overflow-y-auto">

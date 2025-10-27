@@ -12,7 +12,10 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -31,7 +34,7 @@ import { useEffect, useState } from "react";
 
 export default function Home() {
   const [prompt, setPrompt] = useState("");
-  const [selectedModel, setSelectedModel] = useState<VideoModel>("vidu-q1");
+  const [selectedModel, setSelectedModel] = useState<VideoModel>("vidu-q2");
   const [selectedResolution, setSelectedResolution] = useState<string>("1080p");
   const [selectedDuration, setSelectedDuration] = useState<number>(5);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -197,26 +200,57 @@ export default function Home() {
                       <SelectValue placeholder="Select a model" />
                     </SelectTrigger>
                     <SelectContent>
-                      {AVAILABLE_MODELS.map((model) => (
-                        <SelectItem key={model.id} value={model.id}>
-                          <div className="flex items-center justify-between gap-3 w-full">
-                            <div className="flex items-center gap-2">
-                              <span>{model.badge}</span>
-                              <div>
-                                <span className="font-medium">
-                                  {model.name}
-                                </span>
-                                <span className="text-xs text-muted-foreground ml-2">
-                                  {model.resolution} • {model.duration}s
+                      <SelectGroup>
+                        <SelectLabel>Preferred Models</SelectLabel>
+                        {AVAILABLE_MODELS.filter((m) => m.preferred).map(
+                          (model) => (
+                            <SelectItem key={model.id} value={model.id}>
+                              <div className="flex items-center justify-between gap-3 w-full">
+                                <div className="flex items-center gap-2">
+                                  <span>{model.badge}</span>
+                                  <div>
+                                    <span className="font-medium">
+                                      {model.name}
+                                    </span>
+                                    <span className="text-xs text-muted-foreground ml-2">
+                                      {model.resolution} • {model.duration}s
+                                    </span>
+                                  </div>
+                                </div>
+                                <span className="text-xs font-semibold text-green-600 dark:text-green-400">
+                                  ${model.price.toFixed(2)}
                                 </span>
                               </div>
-                            </div>
-                            <span className="text-xs font-semibold text-green-600 dark:text-green-400">
-                              ${model.price.toFixed(2)}
-                            </span>
-                          </div>
-                        </SelectItem>
-                      ))}
+                            </SelectItem>
+                          )
+                        )}
+                      </SelectGroup>
+                      <SelectSeparator />
+                      <SelectGroup>
+                        <SelectLabel>All Models</SelectLabel>
+                        {AVAILABLE_MODELS.filter((m) => !m.preferred).map(
+                          (model) => (
+                            <SelectItem key={model.id} value={model.id}>
+                              <div className="flex items-center justify-between gap-3 w-full">
+                                <div className="flex items-center gap-2">
+                                  <span>{model.badge}</span>
+                                  <div>
+                                    <span className="font-medium">
+                                      {model.name}
+                                    </span>
+                                    <span className="text-xs text-muted-foreground ml-2">
+                                      {model.resolution} • {model.duration}s
+                                    </span>
+                                  </div>
+                                </div>
+                                <span className="text-xs font-semibold text-green-600 dark:text-green-400">
+                                  ${model.price.toFixed(2)}
+                                </span>
+                              </div>
+                            </SelectItem>
+                          )
+                        )}
+                      </SelectGroup>
                     </SelectContent>
                   </Select>
                 </div>

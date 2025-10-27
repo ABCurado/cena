@@ -1,10 +1,10 @@
 # Cena - AI Video Generator
 
-A modern web application that generates videos using 14+ AI models via Runware's unified API and automatically stores them in Cloudflare R2. Built with Next.js 15, TypeScript, and Tailwind CSS, deployed on Cloudflare Workers.
+A modern web application that generates videos using 17+ AI models via Runware's unified API and automatically stores them in Cloudflare R2. Built with Next.js 15, TypeScript, and Tailwind CSS, deployed on Cloudflare Workers.
 
 ## Features
 
-- 🎥 **14+ AI Models**: Access Sora 2, Wan, KlingAI, Google Veo 3, MiniMax, Seedance, OmniHuman, Vidu, and more through a single API
+- 🎥 **17+ AI Models**: Access Sora 2, Wan, KlingAI, Google Veo 3, MiniMax, Seedance, Vidu, LTX, PixVerse, and more through a single API
 - 🖼️ **Image-to-Video**: Upload reference images and use them as first frame for video generation
 - 🔄 **Model Selection UI**: Easy-to-use dropdown showing all models with pricing
 - ⚙️ **Configurable Options**: Select resolution and duration for each generation (defaults to highest resolution)
@@ -24,15 +24,16 @@ A modern web application that generates videos using 14+ AI models via Runware's
 - **Styling**: Tailwind CSS
 - **UI Components**: shadcn/ui
 - **Authentication**: Clerk
-- **AI Models**: Runware unified API providing access to 14+ models:
+- **AI Models**: Runware unified API providing access to 17+ models:
   - OpenAI: Sora 2, Sora 2 Pro (720p/1080p)
-  - Wan: 2.5 Preview (with audio), 2.2 A14B
+  - Wan: 2.5 (with audio), 2.2 A14B
   - MiniMax: Hailuo 02
-  - Seedance: 1.0 Lite, 1.0 Pro
-  - ByteDance: OmniHuman-1
-  - Google: Veo 3, Veo 3 Fast (with/without audio)
+  - Seedance: 1.0 Lite, 1.0 Pro, 1.0 Pro Fast
+  - Google: Veo 3.1, Veo 3.1 Fast (with audio)
   - KlingAI: 2.5 Turbo Pro, 2.1 Master
-  - Vidu: Q1 (with audio)
+  - Vidu: Q2, Q2 Turbo
+  - Lightricks: LTX-2 Fast, LTX-2 Pro
+  - PixVerse: 5
 - **Database**: Cloudflare D1 (SQLite)
 - **Storage**: Cloudflare R2
 - **Deployment**: Cloudflare Workers via @opennextjs/cloudflare

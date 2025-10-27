@@ -6,7 +6,7 @@ import { z } from "zod";
 
 const requestSchema = z.object({
   prompt: z.string().min(1, "Prompt is required"),
-  model: z.custom<VideoModel>().default("vidu-q1"),
+  model: z.custom<VideoModel>().default("vidu-q2"),
   resolution: z.string().optional(),
   duration: z.number().optional(),
   workspace_id: z.number().optional(),
@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
       throw new Error("Video queue not configured");
     }
 
-    // Check concurrent task limit (max 5 per user)
+    // Check concurrent task limit (max 10 per user)
     const activeTasksResult = await db
       .prepare(
         `SELECT COUNT(*) as count FROM video_tasks 
@@ -86,12 +86,12 @@ export async function POST(request: NextRequest) {
       .first();
 
     const activeCount = (activeTasksResult?.count as number) || 0;
-    if (activeCount >= 5) {
+    if (activeCount >= 10) {
       return NextResponse.json(
         {
           success: false,
           error:
-            "You have 5 videos currently generating. Please wait for one to complete before creating another.",
+            "You have 10 videos currently generating. Please wait for one to complete before creating another.",
         },
         { status: 429 }
       );

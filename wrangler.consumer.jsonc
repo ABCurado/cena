@@ -1,6 +1,7 @@
 {
   "name": "cena-video-processor",
   "main": "workers/video-processor.ts",
+  "account_id": "7fa405517686bca61471b3c57f0012bd",
   "compatibility_date": "2025-03-25",
   "compatibility_flags": ["nodejs_compat"],
   "r2_buckets": [
@@ -19,12 +20,19 @@
     }
   ],
   "queues": {
+    "producers": [
+      {
+        "binding": "VIDEO_QUEUE",
+        "queue": "cena-video-generation"
+      }
+    ],
     "consumers": [
       {
         "queue": "cena-video-generation",
         "max_batch_size": 1,
         "max_batch_timeout": 30,
-        "max_retries": 3,
+        "max_retries": 1,
+        "retry_delay": 10,
         "dead_letter_queue": "cena-video-failed"
       }
     ]
