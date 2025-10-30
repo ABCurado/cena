@@ -71,6 +71,21 @@ export async function POST(request: NextRequest) {
     if (!db) {
       throw new Error("Database not configured");
     }
+    // If targeting a scene, prevent generation for special Scene 0
+    if (scene_id) {
+      const special = await db
+        .prepare(
+          "SELECT is_special, special_kind FROM scenes WHERE id = ? AND is_special = 1 AND special_kind = 'scene-0'"
+        )
+        .bind(scene_id)
+        .first();
+      if (special) {
+        return NextResponse.json(
+          { success: false, error: "Generation is disabled for Scene 0 (assets-only)." },
+          { status: 400 }
+        );
+      }
+    }
 
     if (!videoQueue) {
       throw new Error("Video queue not configured");

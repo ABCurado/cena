@@ -430,7 +430,37 @@ export interface Scene {
   order_index: number;
   created_at: number;
   updated_at: number;
+  is_special?: number; // 1 for special scenes (e.g., Scene 0)
+  special_kind?: SceneSpecialKind | null; // 'scene-0' | null
   video_count?: number; // Optional, populated in list view
+}
+
+/**
+ * Special scene kinds
+ */
+export type SceneSpecialKind = "scene-0";
+
+/**
+ * Scene asset types and model
+ */
+export type SceneAssetType = "video" | "image" | "audio";
+
+export interface SceneAsset {
+  id: number;
+  scene_id: number;
+  type: SceneAssetType;
+  name: string | null;
+  description: string | null;
+  r2_key: string;
+  url: string;
+  mime_type: string | null;
+  duration_ms: number | null;
+  width: number | null;
+  height: number | null;
+  role: string | null; // e.g., 'default-intro', 'bgm'
+  order_index: number;
+  created_at: number;
+  updated_at: number;
 }
 
 /**

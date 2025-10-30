@@ -6,6 +6,7 @@
 import type {
   PromptTemplate,
   Scene,
+  SceneAsset,
   VideoRecord,
   Workspace,
   WorkspaceImage,
@@ -148,9 +149,7 @@ export async function getWorkspace(
             )
             .bind(video.id, userId)
             .all();
-          userVotedTags = (userVotes.results || []).map(
-            (row: any) => row.tag
-          );
+          userVotedTags = (userVotes.results || []).map((row: any) => row.tag);
         }
 
         return {
@@ -193,10 +192,13 @@ export async function createWorkspace(
       .bind(data.name, data.description || null, now, now)
       .run();
 
-    const workspaceId = result.meta.last_row_id;
+    const workspaceId = result.meta.last_row_id as number;
 
-    // Auto-create first scene for the workspace
-    await createScene(db, workspaceId as number, {
+    // Ensure special Scene 0 exists at index 0
+    await ensureSceneZeroForWorkspace(db, workspaceId);
+
+    // Auto-create first regular scene positioned after Scene 0
+    await createScene(db, workspaceId, {
       name: "Scene 1",
       description: null,
     });
@@ -707,21 +709,25 @@ export async function updateScene(
 }
 
 /**
- * Delete scene (cascade deletes videos via DB constraint)
+ * Delete scene. Videos are preserved: their scene_id is set to NULL before deletion.
  */
 export async function deleteScene(
   db: D1Database,
   sceneId: number
 ): Promise<void> {
   try {
-    // Check if this is the last scene in the workspace
+    // Check if scene exists and is not special
     const scene = await db
-      .prepare("SELECT workspace_id FROM scenes WHERE id = ?")
+      .prepare("SELECT workspace_id, is_special FROM scenes WHERE id = ?")
       .bind(sceneId)
       .first();
 
     if (!scene) {
       throw new Error("Scene not found");
+    }
+
+    if ((scene.is_special as number) === 1) {
+      throw new Error("Cannot delete a special scene");
     }
 
     const sceneCount = await db
@@ -732,6 +738,12 @@ export async function deleteScene(
     if ((sceneCount?.count as number) <= 1) {
       throw new Error("Cannot delete the last scene in a workspace");
     }
+
+    // Unlink videos from this scene to preserve them
+    await db
+      .prepare("UPDATE video_history SET scene_id = NULL WHERE scene_id = ?")
+      .bind(sceneId)
+      .run();
 
     await db.prepare("DELETE FROM scenes WHERE id = ?").bind(sceneId).run();
   } catch (error) {
@@ -752,17 +764,211 @@ export async function reorderScenes(
   sceneIds: number[]
 ): Promise<void> {
   try {
-    // Update each scene's order_index based on its position in the array
-    for (let i = 0; i < sceneIds.length; i++) {
+    // Enforce special Scene 0 at index 0
+    const special = await db
+      .prepare(
+        "SELECT id FROM scenes WHERE workspace_id = ? AND is_special = 1 AND special_kind = 'scene-0'"
+      )
+      .bind(workspaceId)
+      .first();
+
+    const now = Date.now();
+
+    let ordered = sceneIds.slice();
+    if (special?.id) {
+      // Remove special if present and re-insert at index 0
+      ordered = ordered.filter((id) => id !== (special.id as number));
+      ordered.unshift(special.id as number);
+    }
+
+    for (let i = 0; i < ordered.length; i++) {
       await db
         .prepare(
           "UPDATE scenes SET order_index = ?, updated_at = ? WHERE id = ? AND workspace_id = ?"
         )
-        .bind(i, Date.now(), sceneIds[i], workspaceId)
+        .bind(i, now, ordered[i], workspaceId)
         .run();
     }
   } catch (error) {
     console.error("Error reordering scenes:", error);
     throw new Error("Failed to reorder scenes");
+  }
+}
+
+/**
+ * Ensure a workspace has Scene 0 (special intro assets) at index 0
+ */
+export async function ensureSceneZeroForWorkspace(
+  db: D1Database,
+  workspaceId: number
+): Promise<void> {
+  const now = Date.now();
+  const existing = await db
+    .prepare(
+      "SELECT id FROM scenes WHERE workspace_id = ? AND is_special = 1 AND special_kind = 'scene-0'"
+    )
+    .bind(workspaceId)
+    .first();
+
+  if (existing) return;
+
+  // Insert special Scene 0 at index 0
+  await db
+    .prepare(
+      "INSERT INTO scenes (workspace_id, name, description, order_index, created_at, updated_at, is_special, special_kind) VALUES (?, 'Scene 0', 'Intro assets (video/image/audio)', 0, ?, ?, 1, 'scene-0')"
+    )
+    .bind(workspaceId, now, now)
+    .run();
+
+  // Shift other scenes down by 1
+  await db
+    .prepare(
+      "UPDATE scenes SET order_index = order_index + 1, updated_at = ? WHERE workspace_id = ? AND is_special = 0"
+    )
+    .bind(now, workspaceId)
+    .run();
+}
+
+/**
+ * Scene assets CRUD
+ */
+export async function getSceneAssets(
+  db: D1Database,
+  sceneId: number
+): Promise<SceneAsset[]> {
+  const result = await db
+    .prepare(
+      "SELECT * FROM scene_assets WHERE scene_id = ? ORDER BY order_index ASC, created_at ASC"
+    )
+    .bind(sceneId)
+    .all();
+  return (result.results || []) as unknown as SceneAsset[];
+}
+
+export async function createSceneAsset(
+  db: D1Database,
+  sceneId: number,
+  data: {
+    type: "video" | "image" | "audio";
+    name?: string | null;
+    description?: string | null;
+    r2_key: string;
+    url: string;
+    mime_type?: string | null;
+    duration_ms?: number | null;
+    width?: number | null;
+    height?: number | null;
+    role?: string | null;
+  }
+): Promise<SceneAsset> {
+  const now = Date.now();
+
+  // Get next order_index
+  const maxOrder = await db
+    .prepare(
+      "SELECT MAX(order_index) as max_order FROM scene_assets WHERE scene_id = ?"
+    )
+    .bind(sceneId)
+    .first();
+  const nextOrder = maxOrder?.max_order
+    ? (maxOrder.max_order as number) + 1
+    : 0;
+
+  const result = await db
+    .prepare(
+      "INSERT INTO scene_assets (scene_id, type, name, description, r2_key, url, mime_type, duration_ms, width, height, role, order_index, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    )
+    .bind(
+      sceneId,
+      data.type,
+      data.name || null,
+      data.description || null,
+      data.r2_key,
+      data.url,
+      data.mime_type || null,
+      data.duration_ms || null,
+      data.width || null,
+      data.height || null,
+      data.role || null,
+      nextOrder,
+      now,
+      now
+    )
+    .run();
+
+  const assetId = result.meta.last_row_id as number;
+  const asset = await db
+    .prepare("SELECT * FROM scene_assets WHERE id = ?")
+    .bind(assetId)
+    .first();
+  return asset as unknown as SceneAsset;
+}
+
+export async function updateSceneAsset(
+  db: D1Database,
+  assetId: number,
+  data: {
+    name?: string | null;
+    description?: string | null;
+    role?: string | null;
+    order_index?: number;
+  }
+): Promise<SceneAsset> {
+  const now = Date.now();
+
+  const updates: string[] = [];
+  const values: any[] = [];
+  if (data.name !== undefined) {
+    updates.push("name = ?");
+    values.push(data.name);
+  }
+  if (data.description !== undefined) {
+    updates.push("description = ?");
+    values.push(data.description);
+  }
+  if (data.role !== undefined) {
+    updates.push("role = ?");
+    values.push(data.role);
+  }
+  if (data.order_index !== undefined) {
+    updates.push("order_index = ?");
+    values.push(data.order_index);
+  }
+  updates.push("updated_at = ?");
+  values.push(now);
+  values.push(assetId);
+
+  await db
+    .prepare(`UPDATE scene_assets SET ${updates.join(", ")} WHERE id = ?`)
+    .bind(...values)
+    .run();
+
+  const asset = await db
+    .prepare("SELECT * FROM scene_assets WHERE id = ?")
+    .bind(assetId)
+    .first();
+  return asset as unknown as SceneAsset;
+}
+
+export async function deleteSceneAsset(
+  db: D1Database,
+  assetId: number
+): Promise<void> {
+  await db.prepare("DELETE FROM scene_assets WHERE id = ?").bind(assetId).run();
+}
+
+export async function reorderSceneAssets(
+  db: D1Database,
+  sceneId: number,
+  assetIds: number[]
+): Promise<void> {
+  const now = Date.now();
+  for (let i = 0; i < assetIds.length; i++) {
+    await db
+      .prepare(
+        "UPDATE scene_assets SET order_index = ?, updated_at = ? WHERE id = ? AND scene_id = ?"
+      )
+      .bind(i, now, assetIds[i], sceneId)
+      .run();
   }
 }

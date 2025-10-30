@@ -324,9 +324,14 @@ export function SceneSelector({
                     currentSceneId === scene.id
                       ? "bg-primary text-primary-foreground font-medium"
                       : "bg-secondary hover:bg-secondary/80"
-                  }`}
+                  } ${scene.is_special === 1 ? "ring-1 ring-yellow-400" : ""}`}
                 >
                   {scene.name}
+                  {scene.is_special === 1 && (
+                    <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 border border-amber-500/30">
+                      Intro assets
+                    </span>
+                  )}
                   {scene.video_count !== undefined && scene.video_count > 0 && (
                     <span className="ml-2 text-xs opacity-70">
                       ({scene.video_count})
@@ -355,26 +360,32 @@ export function SceneSelector({
                         className="fixed z-[100] w-36 rounded-md border bg-popover shadow-md"
                         style={{ top: menuPosition.top, left: menuPosition.left }}
                       >
-                        <button
-                          className="w-full text-left px-3 py-2 text-sm hover:bg-accent"
-                          onClick={() => {
-                            setEditingSceneId(scene.id);
-                            setEditingName(scene.name);
-                            setMenuOpenId(null);
-                          }}
-                        >
-                          Rename
-                        </button>
-                        {scenes.length > 1 && (
-                          <button
-                            className="w-full text-left px-3 py-2 text-sm text-destructive hover:bg-accent"
-                            onClick={() => {
-                              setDeleteTarget(scene);
-                              setMenuOpenId(null);
-                            }}
-                          >
-                            Delete
-                          </button>
+                        {scene.is_special === 1 ? (
+                          <div className="px-3 py-2 text-xs text-muted-foreground">Scene 0 is locked</div>
+                        ) : (
+                          <>
+                            <button
+                              className="w-full text-left px-3 py-2 text-sm hover:bg-accent"
+                              onClick={() => {
+                                setEditingSceneId(scene.id);
+                                setEditingName(scene.name);
+                                setMenuOpenId(null);
+                              }}
+                            >
+                              Rename
+                            </button>
+                            {scenes.length > 1 && (
+                              <button
+                                className="w-full text-left px-3 py-2 text-sm text-destructive hover:bg-accent"
+                                onClick={() => {
+                                  setDeleteTarget(scene);
+                                  setMenuOpenId(null);
+                                }}
+                              >
+                                Delete
+                              </button>
+                            )}
+                          </>
                         )}
                       </div>
                     </Portal>
