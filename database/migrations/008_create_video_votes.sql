@@ -13,3 +13,4 @@ CREATE INDEX IF NOT EXISTS idx_video_votes_video_id ON video_votes(video_id);
 -- Index for user vote lookups
 CREATE INDEX IF NOT EXISTS idx_video_votes_user_id ON video_votes(user_id);
 
+

@@ -3,6 +3,7 @@
 import { ImageLibrary } from "@/components/ImageLibrary";
 import { PromptTemplateList } from "@/components/PromptTemplateList";
 import { SceneSelector } from "@/components/SceneSelector";
+import { SceneZeroAssets } from "@/components/SceneZeroAssets";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -33,9 +34,9 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 export default function WorkspaceDetailPage() {
-  const params = useParams();
+  const params = useParams<{ id: string }>();
   const router = useRouter();
-  const workspaceId = parseInt(params.id as string);
+  const workspaceId = Number(params?.id ?? NaN);
   const { toast } = useToast();
 
   const [workspace, setWorkspace] = useState<WorkspaceWithDetails | null>(null);
@@ -406,243 +407,270 @@ export default function WorkspaceDetailPage() {
 
         {/* Right Content - 2 columns on lg+ */}
         <div className="lg:col-span-2 space-y-8">
-          {/* Video Generation Form */}
-          <Card className="p-6">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-2xl font-bold">Generate Video</h2>
-              {currentScene && (
-                <span className="text-sm text-muted-foreground">
-                  📽️ Generating for: <strong>{currentScene.name}</strong>
-                </span>
-              )}
-            </div>
-
-            {/* Selected Templates */}
-            {selectedTemplates.length > 0 && (
-              <div className="mb-4">
-                <label className="text-sm font-medium mb-2 block">
-                  Active Templates
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {selectedTemplates.map((template) => (
-                    <span
-                      key={template.id}
-                      className="inline-flex items-center gap-1 bg-secondary text-secondary-foreground px-3 py-1 rounded-full text-sm"
-                    >
-                      {template.name}
-                      <button
-                        onClick={() => handleRemoveTemplate(template.id)}
-                        className="hover:text-destructive"
-                      >
-                        ×
-                      </button>
+          {/* Scene 0 assets manager */}
+          {currentScene && (currentScene as any).is_special === 1 ? (
+            <Card className="p-6">
+              <div className="mb-6">
+                <h2 className="text-2xl font-bold flex items-center gap-2">
+                  Assets (Scene 0)
+                </h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Upload intro video, branding images, or background audio.
+                  Generation is disabled in Scene 0.
+                </p>
+              </div>
+              <SceneZeroAssets
+                workspaceId={workspaceId}
+                sceneId={currentScene.id}
+              />
+            </Card>
+          ) : (
+            <>
+              {/* Video Generation Form */}
+              <Card className="p-6">
+                <div className="flex items-center justify-between mb-6">
+                  <h2 className="text-2xl font-bold">Generate Video</h2>
+                  {currentScene && (
+                    <span className="text-sm text-muted-foreground">
+                      📽️ Generating for: <strong>{currentScene.name}</strong>
                     </span>
-                  ))}
+                  )}
                 </div>
-              </div>
-            )}
 
-            {/* Template Prompt (from selected templates) */}
-            <div className="mb-4">
-              <label
-                htmlFor="templatePrompt"
-                className="text-sm font-medium mb-2 block"
-              >
-                Prompt from Templates
-              </label>
-              <Textarea
-                id="templatePrompt"
-                placeholder="Select templates from the left sidebar..."
-                value={templatePrompt}
-                onChange={(e) => setTemplatePrompt(e.target.value)}
-                rows={4}
-                disabled={isGenerating}
-                className="bg-secondary/20 resize-none overflow-y-auto"
-              />
-            </div>
-
-            {/* Custom Prompt */}
-            <div className="mb-4">
-              <label
-                htmlFor="customPrompt"
-                className="text-sm font-medium mb-2 block"
-              >
-                Your Custom Prompt
-              </label>
-              <Textarea
-                id="customPrompt"
-                placeholder="Add your own details..."
-                value={customPrompt}
-                onChange={(e) => setCustomPrompt(e.target.value)}
-                rows={3}
-                disabled={isGenerating}
-                className="resize-none overflow-y-auto"
-              />
-            </div>
-
-            {/* Model Selection */}
-            <div className="mb-4">
-              <label htmlFor="model" className="text-sm font-medium mb-2 block">
-                AI Model
-              </label>
-              <Select
-                value={selectedModel}
-                onValueChange={(value) => setSelectedModel(value as VideoModel)}
-                disabled={isGenerating}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectLabel>Preferred Models</SelectLabel>
-                    {AVAILABLE_MODELS.filter((m) => m.preferred).map(
-                      (model) => (
-                        <SelectItem key={model.id} value={model.id}>
-                          {model.badge} {model.name} - ${model.price}
-                        </SelectItem>
-                      )
-                    )}
-                  </SelectGroup>
-                  <SelectSeparator />
-                  <SelectGroup>
-                    <SelectLabel>All Models</SelectLabel>
-                    {AVAILABLE_MODELS.filter((m) => !m.preferred).map(
-                      (model) => (
-                        <SelectItem key={model.id} value={model.id}>
-                          {model.badge} {model.name} - ${model.price}
-                        </SelectItem>
-                      )
-                    )}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-              {modelConfig && (
-                <p className="text-xs text-muted-foreground mt-2">
-                  {modelConfig.description} • {modelConfig.resolution} •{" "}
-                  {modelConfig.duration}s
-                </p>
-              )}
-            </div>
-
-            {/* Progress */}
-            {isGenerating && (
-              <div className="mb-4">
-                <Progress value={progress} className="mb-2" />
-                <p className="text-sm text-muted-foreground text-center">
-                  Generating video... {progress}%
-                </p>
-              </div>
-            )}
-
-            {/* Selected Images Indicator */}
-            {selectedImages.length > 0 && (
-              <div className="flex items-center gap-2 p-3 bg-purple-50 dark:bg-purple-900/20 rounded-lg border border-purple-200 dark:border-purple-800">
-                <span className="text-2xl">🖼️</span>
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-purple-900 dark:text-purple-100">
-                    Image-to-Video Generation
-                  </p>
-                  {supportsFrameImages(selectedModel) ? (
-                    <div className="text-xs text-purple-700 dark:text-purple-300">
-                      {Array.from(imagePurposes.values()).filter(
-                        (p) => p === "first-frame"
-                      ).length > 0 &&
-                        `${
-                          Array.from(imagePurposes.values()).filter(
-                            (p) => p === "first-frame"
-                          ).length
-                        } first frame`}
-                      {Array.from(imagePurposes.values()).filter(
-                        (p) => p === "last-frame"
-                      ).length > 0 &&
-                        `, ${
-                          Array.from(imagePurposes.values()).filter(
-                            (p) => p === "last-frame"
-                          ).length
-                        } last frame`}
-                      {Array.from(imagePurposes.values()).filter(
-                        (p) => p === "reference-asset"
-                      ).length > 0 &&
-                        `, ${
-                          Array.from(imagePurposes.values()).filter(
-                            (p) => p === "reference-asset"
-                          ).length
-                        } asset ref${
-                          Array.from(imagePurposes.values()).filter(
-                            (p) => p === "reference-asset"
-                          ).length > 1
-                            ? "s"
-                            : ""
-                        }`}
-                      {Array.from(imagePurposes.values()).filter(
-                        (p) => p === "reference-style"
-                      ).length > 0 &&
-                        `, ${
-                          Array.from(imagePurposes.values()).filter(
-                            (p) => p === "reference-style"
-                          ).length
-                        } style ref`}
+                {/* Selected Templates */}
+                {selectedTemplates.length > 0 && (
+                  <div className="mb-4">
+                    <label className="text-sm font-medium mb-2 block">
+                      Active Templates
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {selectedTemplates.map((template) => (
+                        <span
+                          key={template.id}
+                          className="inline-flex items-center gap-1 bg-secondary text-secondary-foreground px-3 py-1 rounded-full text-sm"
+                        >
+                          {template.name}
+                          <button
+                            onClick={() => handleRemoveTemplate(template.id)}
+                            className="hover:text-destructive"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
                     </div>
-                  ) : (
-                    <p className="text-xs text-purple-700 dark:text-purple-300">
-                      {selectedImages.length}{" "}
-                      {selectedImages.length === 1 ? "image" : "images"}{" "}
-                      selected as first frame
+                  </div>
+                )}
+
+                {/* Template Prompt (from selected templates) */}
+                <div className="mb-4">
+                  <label
+                    htmlFor="templatePrompt"
+                    className="text-sm font-medium mb-2 block"
+                  >
+                    Prompt from Templates
+                  </label>
+                  <Textarea
+                    id="templatePrompt"
+                    placeholder="Select templates from the left sidebar..."
+                    value={templatePrompt}
+                    onChange={(e) => setTemplatePrompt(e.target.value)}
+                    rows={4}
+                    disabled={isGenerating}
+                    className="bg-secondary/20 resize-none overflow-y-auto"
+                  />
+                </div>
+
+                {/* Custom Prompt */}
+                <div className="mb-4">
+                  <label
+                    htmlFor="customPrompt"
+                    className="text-sm font-medium mb-2 block"
+                  >
+                    Your Custom Prompt
+                  </label>
+                  <Textarea
+                    id="customPrompt"
+                    placeholder="Add your own details..."
+                    value={customPrompt}
+                    onChange={(e) => setCustomPrompt(e.target.value)}
+                    rows={3}
+                    disabled={isGenerating}
+                    className="resize-none overflow-y-auto"
+                  />
+                </div>
+
+                {/* Model Selection */}
+                <div className="mb-4">
+                  <label
+                    htmlFor="model"
+                    className="text-sm font-medium mb-2 block"
+                  >
+                    AI Model
+                  </label>
+                  <Select
+                    value={selectedModel}
+                    onValueChange={(value) =>
+                      setSelectedModel(value as VideoModel)
+                    }
+                    disabled={isGenerating}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectLabel>Preferred Models</SelectLabel>
+                        {AVAILABLE_MODELS.filter((m) => m.preferred).map(
+                          (model) => (
+                            <SelectItem key={model.id} value={model.id}>
+                              {model.badge} {model.name} - ${model.price}
+                            </SelectItem>
+                          )
+                        )}
+                      </SelectGroup>
+                      <SelectSeparator />
+                      <SelectGroup>
+                        <SelectLabel>All Models</SelectLabel>
+                        {AVAILABLE_MODELS.filter((m) => !m.preferred).map(
+                          (model) => (
+                            <SelectItem key={model.id} value={model.id}>
+                              {model.badge} {model.name} - ${model.price}
+                            </SelectItem>
+                          )
+                        )}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                  {modelConfig && (
+                    <p className="text-xs text-muted-foreground mt-2">
+                      {modelConfig.description} • {modelConfig.resolution} •{" "}
+                      {modelConfig.duration}s
                     </p>
                   )}
                 </div>
-              </div>
-            )}
 
-            {/* Generate Button */}
-            <Button
-              onClick={handleGenerateVideo}
-              disabled={
-                isGenerating ||
-                (!templatePrompt && !customPrompt) ||
-                !currentSceneId
-              }
-              className="w-full"
-              size="lg"
-            >
-              {isGenerating ? "Generating..." : "Generate Video"}
-            </Button>
-          </Card>
+                {/* Progress */}
+                {isGenerating && (
+                  <div className="mb-4">
+                    <Progress value={progress} className="mb-2" />
+                    <p className="text-sm text-muted-foreground text-center">
+                      Generating video... {progress}%
+                    </p>
+                  </div>
+                )}
 
-          {/* Recent Videos */}
-          <div>
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-2xl font-bold">Recent Videos</h2>
-              <Button
-                onClick={() => setIsUploadModalOpen(true)}
-                variant="outline"
-                disabled={!currentSceneId}
-                className="flex items-center gap-2"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+                {/* Selected Images Indicator */}
+                {selectedImages.length > 0 && (
+                  <div className="flex items-center gap-2 p-3 bg-purple-50 dark:bg-purple-900/20 rounded-lg border border-purple-200 dark:border-purple-800">
+                    <span className="text-2xl">🖼️</span>
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-purple-900 dark:text-purple-100">
+                        Image-to-Video Generation
+                      </p>
+                      {supportsFrameImages(selectedModel) ? (
+                        <div className="text-xs text-purple-700 dark:text-purple-300">
+                          {Array.from(imagePurposes.values()).filter(
+                            (p) => p === "first-frame"
+                          ).length > 0 &&
+                            `${
+                              Array.from(imagePurposes.values()).filter(
+                                (p) => p === "first-frame"
+                              ).length
+                            } first frame`}
+                          {Array.from(imagePurposes.values()).filter(
+                            (p) => p === "last-frame"
+                          ).length > 0 &&
+                            `, ${
+                              Array.from(imagePurposes.values()).filter(
+                                (p) => p === "last-frame"
+                              ).length
+                            } last frame`}
+                          {Array.from(imagePurposes.values()).filter(
+                            (p) => p === "reference-asset"
+                          ).length > 0 &&
+                            `, ${
+                              Array.from(imagePurposes.values()).filter(
+                                (p) => p === "reference-asset"
+                              ).length
+                            } asset ref${
+                              Array.from(imagePurposes.values()).filter(
+                                (p) => p === "reference-asset"
+                              ).length > 1
+                                ? "s"
+                                : ""
+                            }`}
+                          {Array.from(imagePurposes.values()).filter(
+                            (p) => p === "reference-style"
+                          ).length > 0 &&
+                            `, ${
+                              Array.from(imagePurposes.values()).filter(
+                                (p) => p === "reference-style"
+                              ).length
+                            } style ref`}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-purple-700 dark:text-purple-300">
+                          {selectedImages.length}{" "}
+                          {selectedImages.length === 1 ? "image" : "images"}{" "}
+                          selected as first frame
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Generate Button */}
+                <Button
+                  onClick={handleGenerateVideo}
+                  disabled={
+                    isGenerating ||
+                    (!templatePrompt && !customPrompt) ||
+                    !currentSceneId
+                  }
+                  className="w-full"
+                  size="lg"
                 >
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                  <polyline points="17 8 12 3 7 8"></polyline>
-                  <line x1="12" y1="3" x2="12" y2="15"></line>
-                </svg>
-                Upload Video
-              </Button>
-            </div>
-            <WorkspaceVideoHistory
-              videos={workspace.videos}
-              workspaceId={workspaceId}
-            />
-          </div>
+                  {isGenerating ? "Generating..." : "Generate Video"}
+                </Button>
+              </Card>
+
+              {/* Videos */}
+              <div>
+                <div className="flex items-center justify-between mb-6">
+                  <h2 className="text-2xl font-bold">Videos</h2>
+                  <Button
+                    onClick={() => setIsUploadModalOpen(true)}
+                    variant="outline"
+                    disabled={!currentSceneId}
+                    className="flex items-center gap-2"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                      <polyline points="17 8 12 3 7 8"></polyline>
+                      <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg>
+                    Upload Video
+                  </Button>
+                </div>
+                <WorkspaceVideoHistory
+                  videos={workspace.videos}
+                  workspaceId={workspaceId}
+                  onTagChange={fetchWorkspace}
+                />
+              </div>
+            </>
+          )}
         </div>
       </div>
 

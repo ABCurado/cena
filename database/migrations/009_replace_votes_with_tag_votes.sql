@@ -21,3 +21,4 @@ CREATE INDEX IF NOT EXISTS idx_video_tag_votes_user_id ON video_tag_votes(user_i
 -- Index for tag-based queries
 CREATE INDEX IF NOT EXISTS idx_video_tag_votes_tag ON video_tag_votes(tag);
 
+

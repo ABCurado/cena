@@ -13,7 +13,7 @@ export type VideoTaskStatus = "pending" | "processing" | "completed" | "failed";
 /**
  * Video tag type (mutually exclusive tags)
  */
-export type VideoTag = "selected" | "funny" | "best" | null;
+export type VideoTag = "selected" | "funny" | "best" | "trash" | null;
 
 /**
  * Video generation task
@@ -322,9 +322,9 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
   // Vidu models
   {
     id: "vidu-q2",
-    apiModel: "vidu:3@0",
-    name: "Vidu Q2",
-    description: "Enhanced video generation with improved fidelity - 1080p, 8s",
+    apiModel: "vidu:3@1",
+    name: "Vidu Q2 Pro",
+    description: "High-fidelity video with cinematic motion range - 1080p, 8s",
     badge: "📹",
     price: 0.55,
     resolution: "1080p",
@@ -335,9 +335,9 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
   },
   {
     id: "vidu-q2-turbo",
-    apiModel: "vidu:3@1",
+    apiModel: "vidu:3@2",
     name: "Vidu Q2 Turbo",
-    description: "Faster Q2 generation for quick iterations - 720p, 8s",
+    description: "Fast Q2 with reduced generation time - 720p, 8s",
     badge: "⚡",
     price: 0.165,
     resolution: "720p",
@@ -430,7 +430,45 @@ export interface Scene {
   order_index: number;
   created_at: number;
   updated_at: number;
+  is_special?: number; // 1 for special scenes (e.g., Scene 0)
+  special_kind?: SceneSpecialKind | null; // 'scene-0' | null
   video_count?: number; // Optional, populated in list view
+  // Optional aggregated tag vote counts for ranking (may be omitted by some queries)
+  selected_count?: number;
+  funny_count?: number;
+  best_count?: number;
+  trash_count?: number;
+  // Computed rank for ordering scenes in UI (lower is higher priority)
+  // 1: good(selected) > 2: interesting(funny) > 3: funny(best) > 4: nothing > 5: trash
+  rank?: number;
+}
+
+/**
+ * Special scene kinds
+ */
+export type SceneSpecialKind = "scene-0";
+
+/**
+ * Scene asset types and model
+ */
+export type SceneAssetType = "video" | "image" | "audio";
+
+export interface SceneAsset {
+  id: number;
+  scene_id: number;
+  type: SceneAssetType;
+  name: string | null;
+  description: string | null;
+  r2_key: string;
+  url: string;
+  mime_type: string | null;
+  duration_ms: number | null;
+  width: number | null;
+  height: number | null;
+  role: string | null; // e.g., 'default-intro', 'bgm'
+  order_index: number;
+  created_at: number;
+  updated_at: number;
 }
 
 /**
@@ -493,6 +531,7 @@ export interface VideoRecord {
     selected: number;
     funny: number;
     best: number;
+    trash: number;
   };
   userVotedTags: string[]; // Array of tag names the user has voted for
 }
@@ -517,11 +556,13 @@ export function getTagInfo(
 
   switch (tag) {
     case "selected":
-      return { emoji: "⭐", label: "Selected" };
+      return { emoji: "💎", label: "Good" };
     case "funny":
-      return { emoji: "🔥", label: "Funny" };
+      return { emoji: "👀", label: "Interesting" };
     case "best":
-      return { emoji: "🏆", label: "Best" };
+      return { emoji: "😂", label: "Fun" };
+    case "trash":
+      return { emoji: "🗑️", label: "Trash" };
     default:
       return null;
   }

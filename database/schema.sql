@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS video_history (
   r2_key TEXT NOT NULL,
   model TEXT NOT NULL DEFAULT 'unknown',
   workspace_id INTEGER REFERENCES workspaces(id) ON DELETE SET NULL,
-  scene_id INTEGER REFERENCES scenes(id) ON DELETE CASCADE,
+  scene_id INTEGER REFERENCES scenes(id) ON DELETE SET NULL,
   tag TEXT CHECK(tag IN ('selected', 'funny', 'best')),
   created_at INTEGER NOT NULL,
   UNIQUE(r2_key)

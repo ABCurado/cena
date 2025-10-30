@@ -191,8 +191,8 @@ Runware provides access to 17+ video generation models through a single API:
 
 **Vidu Models:**
 
-- **Vidu Q2** (1080p, 8s) - $0.55 - Enhanced video generation with improved fidelity
-- **Vidu Q2 Turbo** (720p, 8s) - $0.165 - Faster Q2 generation for quick iterations
+- **Vidu Q2 Pro** (1080p, 8s) - $0.55 - High-fidelity video with cinematic motion range
+- **Vidu Q2 Turbo** (720p, 8s) - $0.165 - Fast Q2 with reduced generation time
 
 **Lightricks LTX Models:**
 
@@ -346,16 +346,6 @@ If you encounter model-related errors:
    - Model may be temporarily unavailable
    - Check Runware status page or Discord for outages
    - Try a different model from the same provider
-
-#### Testing New Models
-
-Before deploying:
-
-1. Test in Runware Playground first: https://my.runware.ai/playground/videoInference
-2. Use the exact AIR identifier from the models page
-3. Test all resolution and duration combinations
-4. Verify pricing matches documentation
-5. Check if model supports frame/reference images (if needed)
 
 ### Changing Storage Behavior
 

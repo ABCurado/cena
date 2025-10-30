@@ -23,6 +23,7 @@ interface HistoryItem {
     selected: number;
     funny: number;
     best: number;
+    trash: number;
   };
   userVotedTags: string[];
 }

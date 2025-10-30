@@ -20,9 +20,12 @@ interface RunwareVideoRequest {
   width: number;
   height: number;
   duration?: number;
+  fps?: number;
   seed?: number;
   numberResults?: number;
   outputQuality?: number;
+  outputFormat?: string;
+  includeCost?: boolean;
   frameImages?: Array<{
     inputImage: string; // Data URI or Runware image UUID
     frame: "first" | "last";
@@ -35,6 +38,9 @@ interface RunwareVideoRequest {
   };
   providerSettings?: {
     google?: {
+      generateAudio?: boolean;
+    };
+    lightricks?: {
       generateAudio?: boolean;
     };
   };
@@ -413,8 +419,11 @@ export async function generateRunwareVideo(
       width: width,
       height: height,
       duration: duration,
+      fps: 25, // Standard FPS for video generation
       numberResults: 1,
-      outputQuality: 99,
+      outputQuality: 85, // Standard quality (matching Runware examples)
+      outputFormat: "mp4", // Explicit output format
+      includeCost: true, // Include cost information in response
     };
 
     // Add frameImages if present
@@ -438,7 +447,22 @@ export async function generateRunwareVideo(
       };
     }
 
+    // Add provider settings for LTX models
+    if (model === "ltx-2-fast" || model === "ltx-2-pro") {
+      requestBody.providerSettings = {
+        lightricks: {
+          generateAudio: true, // Enable audio for LTX models
+        },
+      };
+    }
+
     console.log("Creating video inference task...");
+    console.log("Model details:", {
+      internalModelId: model,
+      airIdentifier: apiModel,
+      resolution: `${width}x${height}`,
+      duration: duration,
+    });
     console.log("Request payload:", JSON.stringify([requestBody], null, 2));
 
     const createResponse = await fetch("https://api.runware.ai/v1", {

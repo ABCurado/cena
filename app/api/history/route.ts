@@ -60,6 +60,7 @@ export async function GET(request: NextRequest) {
           selected: 0,
           funny: 0,
           best: 0,
+          trash: 0,
         };
         (voteCounts.results || []).forEach((row: any) => {
           tagCounts[row.tag] = row.count;

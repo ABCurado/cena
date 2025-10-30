@@ -207,3 +207,32 @@ export async function uploadUserVideoToR2(
     );
   }
 }
+
+/**
+ * Scene asset helpers
+ */
+export function generateSceneAssetR2Key(
+  workspaceId: number,
+  sceneId: number,
+  fileName: string,
+  type: "video" | "image" | "audio"
+): string {
+  const timestamp = Date.now();
+  const uuid = crypto.randomUUID();
+  const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9.-]/g, "_");
+  const base = type === "image" ? "scene-images" : type === "audio" ? "scene-audio" : "scene-videos";
+  return `${base}/${workspaceId}/${sceneId}/${timestamp}-${uuid}-${sanitizedFileName}`;
+}
+
+export async function uploadSceneAssetToR2(
+  r2Bucket: R2Bucket,
+  key: string,
+  buffer: ArrayBuffer,
+  contentType: string
+): Promise<R2UploadResult> {
+  await r2Bucket.put(key, buffer, {
+    httpMetadata: { contentType },
+  });
+  const publicUrl = `/api/video/${encodeURIComponent(key)}`;
+  return { key, publicUrl };
+}

@@ -5,7 +5,7 @@ import { z } from "zod";
 
 // Zod schema for tag vote toggle request
 const tagSchema = z.object({
-  tag: z.enum(["selected", "funny", "best"]),
+  tag: z.enum(["selected", "funny", "best", "trash"]),
 });
 
 /**
@@ -125,8 +125,13 @@ export async function PATCH(
       (row: any) => row.tag
     );
 
-    // Format vote counts
-    const tagCounts: Record<string, number> = {};
+    // Format vote counts with defaults for all tags
+    const tagCounts: Record<string, number> = {
+      selected: 0,
+      funny: 0,
+      best: 0,
+      trash: 0,
+    };
     (voteCounts.results || []).forEach((row: any) => {
       tagCounts[row.tag] = row.count;
     });
