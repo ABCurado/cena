@@ -93,13 +93,13 @@ export function WorkspaceVideoHistory({
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
       {uniqueVideos.map((video) => {
         const modelInfo = getModelInfo(video.model as any);
-        const isSelected = video.tag === "selected";
+        const isGood = (video.tagCounts?.selected || 0) > 0;
 
         return (
           <Card
             key={video.id}
             className={`overflow-hidden ${
-              isSelected ? "ring-2 ring-purple-500" : ""
+              isGood ? "ring-2 ring-emerald-500 ring-offset-1" : ""
             }`}
           >
             <CardContent className="p-0">
@@ -111,9 +111,9 @@ export function WorkspaceVideoHistory({
                   playsInline
                   preload="metadata"
                 />
-                {isSelected && (
-                  <div className="absolute top-2 left-2 bg-purple-500 text-white px-2 py-1 rounded text-lg">
-                    <span>⭐</span>
+                {isGood && (
+                  <div className="absolute top-2 left-2 bg-emerald-500 text-white px-2 py-1 rounded text-lg">
+                    <span>💎</span>
                   </div>
                 )}
               </div>

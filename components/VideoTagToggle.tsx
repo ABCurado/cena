@@ -10,11 +10,12 @@ interface VideoTagToggleProps {
     selected: number;
     funny: number;
     best: number;
+    trash: number;
   };
   userVotedTags: string[];
   onTagUpdate?: (
     newTag: VideoTag,
-    tagCounts: { selected: number; funny: number; best: number },
+    tagCounts: { selected: number; funny: number; best: number; trash: number },
     userVotedTags: string[]
   ) => void;
 }
@@ -22,23 +23,31 @@ interface VideoTagToggleProps {
 const TAG_OPTIONS = [
   {
     value: "selected" as const,
-    emoji: "⭐",
-    label: "Selected",
+    emoji: "💎",
+    label: "Good",
     color:
-      "bg-purple-100 hover:bg-purple-200 text-purple-700 border-purple-300 dark:bg-purple-900/30 dark:hover:bg-purple-900/40 dark:text-purple-400 dark:border-purple-800",
+      "bg-emerald-100 hover:bg-emerald-200 text-emerald-700 border-emerald-300 dark:bg-emerald-900/30 dark:hover:bg-emerald-900/40 dark:text-emerald-400 dark:border-emerald-800",
   },
   {
     value: "funny" as const,
-    emoji: "🔥",
-    label: "Funny",
+    emoji: "👀",
+    label: "Interesting",
     color:
-      "bg-orange-100 hover:bg-orange-200 text-orange-700 border-orange-300 dark:bg-orange-900/30 dark:hover:bg-orange-900/40 dark:text-orange-400 dark:border-orange-800",
+      "bg-blue-100 hover:bg-blue-200 text-blue-700 border-blue-300 dark:bg-blue-900/30 dark:hover:bg-blue-900/40 dark:text-blue-400 dark:border-blue-800",
   },
   {
     value: "best" as const,
-    emoji: "🏆",
-    label: "Best",
-    color: "bg-amber-100 hover:bg-amber-200 text-amber-700 border-amber-300 dark:bg-amber-900/30 dark:hover:bg-amber-900/40 dark:text-amber-400 dark:border-amber-800",
+    emoji: "😂",
+    label: "Fun",
+    color:
+      "bg-amber-100 hover:bg-amber-200 text-amber-700 border-amber-300 dark:bg-amber-900/30 dark:hover:bg-amber-900/40 dark:text-amber-400 dark:border-amber-800",
+  },
+  {
+    value: "trash" as const,
+    emoji: "🗑️",
+    label: "Trash",
+    color:
+      "bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300 dark:bg-gray-900/30 dark:hover:bg-gray-900/40 dark:text-gray-400 dark:border-gray-800",
   },
 ] as const;
 
@@ -53,7 +62,9 @@ export function VideoTagToggle({
   const [votedTags, setVotedTags] = useState<string[]>(userVotedTags);
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleToggle = async (clickedTag: "selected" | "funny" | "best") => {
+  const handleToggle = async (
+    clickedTag: "selected" | "funny" | "best" | "trash"
+  ) => {
     // Optimistic update
     const wasVoted = votedTags.includes(clickedTag);
     const newVotedTags = wasVoted
@@ -83,7 +94,12 @@ export function VideoTagToggle({
         data?: {
           tag: string;
           userVoted: boolean;
-          tagCounts: { selected: number; funny: number; best: number };
+          tagCounts: {
+            selected: number;
+            funny: number;
+            best: number;
+            trash: number;
+          };
           userVotedTags: string[];
         };
       };

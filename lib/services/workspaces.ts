@@ -90,7 +90,11 @@ export async function getWorkspace(
           `SELECT DISTINCT vh.*
           FROM video_history vh
           WHERE vh.workspace_id = ? AND vh.scene_id = ?
-          ORDER BY CASE WHEN vh.tag = 'selected' THEN 0 ELSE 1 END, vh.created_at DESC`
+          ORDER BY CASE WHEN EXISTS (
+              SELECT 1 FROM video_tag_votes vtv 
+              WHERE vtv.video_id = vh.id AND vtv.tag = 'selected'
+            ) THEN 0 ELSE 1 END,
+            vh.created_at DESC`
         )
         .bind(workspaceId, sceneId)
         .all();
@@ -101,7 +105,11 @@ export async function getWorkspace(
           `SELECT DISTINCT vh.*
           FROM video_history vh
           WHERE vh.workspace_id = ?
-          ORDER BY CASE WHEN vh.tag = 'selected' THEN 0 ELSE 1 END, vh.created_at DESC`
+          ORDER BY CASE WHEN EXISTS (
+              SELECT 1 FROM video_tag_votes vtv 
+              WHERE vtv.video_id = vh.id AND vtv.tag = 'selected'
+            ) THEN 0 ELSE 1 END,
+            vh.created_at DESC`
         )
         .bind(workspaceId)
         .all();
@@ -125,6 +133,7 @@ export async function getWorkspace(
           selected: 0,
           funny: 0,
           best: 0,
+          trash: 0,
         };
         (voteCounts.results || []).forEach((row: any) => {
           tagCounts[row.tag] = row.count;

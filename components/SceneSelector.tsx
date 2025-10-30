@@ -2,9 +2,12 @@
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
+import { Portal } from "@/components/ui/portal";
 import { useToast } from "@/hooks/use-toast";
 import { Scene } from "@/lib/services/types";
-import { useState } from "react";
+import { Reorder } from "framer-motion";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 interface SceneSelectorProps {
   workspaceId: number;
@@ -28,6 +31,16 @@ export function SceneSelector({
   const [editingName, setEditingName] = useState("");
   const [editingDescription, setEditingDescription] = useState(false);
   const [descriptionValue, setDescriptionValue] = useState("");
+  const [orderedScenes, setOrderedScenes] = useState<Scene[]>(scenes);
+  const [menuOpenId, setMenuOpenId] = useState<number | null>(null);
+  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Scene | null>(null);
+  const saveTimerRef = useRef<number | null>(null);
+
+  // keep local order in sync when `scenes` prop changes (e.g., server refresh)
+  useEffect(() => {
+    setOrderedScenes(scenes);
+  }, [scenes]);
 
   const handleCreateScene = async () => {
     if (!newSceneName.trim()) {
@@ -121,14 +134,6 @@ export function SceneSelector({
   };
 
   const handleDeleteScene = async (sceneId: number) => {
-    if (
-      !confirm(
-        "Are you sure you want to delete this scene? All videos in this scene will also be deleted."
-      )
-    ) {
-      return;
-    }
-
     try {
       const response = await fetch(
         `/api/workspaces/${workspaceId}/scenes/${sceneId}`,
@@ -224,12 +229,57 @@ export function SceneSelector({
     setDescriptionValue("");
   };
 
+  // Persist reorder with debounce when order changes
+  const originalIds = useMemo(() => scenes.map((s) => s.id).join(","), [scenes]);
+  useEffect(() => {
+    const currentIds = orderedScenes.map((s) => s.id).join(",");
+    if (currentIds === originalIds) return;
+    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = window.setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/workspaces/${workspaceId}/scenes/reorder`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sceneIds: orderedScenes.map((s) => s.id) }),
+          }
+        );
+        const data = (await res.json()) as { success: boolean; error?: string };
+        if (!data.success) throw new Error(data.error || "Failed to reorder scenes");
+      } catch (err) {
+        toast({
+          title: "Error",
+          description: err instanceof Error ? err.message : "Failed to reorder scenes",
+          variant: "destructive",
+        });
+        setOrderedScenes(scenes);
+      }
+    }, 300);
+    return () => {
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    };
+  }, [orderedScenes, originalIds, scenes, toast, workspaceId]);
+
   return (
     <div className="border-b mb-8">
-      <div className="flex items-center gap-2 overflow-x-auto pb-2">
-        {/* Scene Tabs */}
-        {scenes.map((scene) => (
-          <div key={scene.id} className="flex items-center gap-1">
+      <div className="relative z-10 flex items-center gap-2 overflow-x-auto pb-2">
+        {/* Scene Tabs with drag-and-drop */}
+        <Reorder.Group
+          axis="x"
+          values={orderedScenes}
+          onReorder={(newOrder) => setOrderedScenes(newOrder as Scene[])}
+          className="flex items-center gap-2"
+        >
+          {orderedScenes.map((scene) => (
+            <Reorder.Item
+              key={scene.id}
+              value={scene}
+              layout
+              whileDrag={{ scale: 1.02 }}
+              transition={{ type: "spring", stiffness: 500, damping: 40 }}
+              className="flex items-center gap-1"
+            >
             {editingSceneId === scene.id ? (
               <div className="flex items-center gap-1 px-3 py-2 border rounded-lg bg-secondary">
                 <Input
@@ -267,7 +317,7 @@ export function SceneSelector({
                 </Button>
               </div>
             ) : (
-              <div className="flex items-center gap-1 group">
+              <div className="relative flex items-center gap-1 group">
                 <button
                   onClick={() => onSceneSelect(scene.id)}
                   className={`px-4 py-2 rounded-lg transition-colors whitespace-nowrap ${
@@ -283,35 +333,58 @@ export function SceneSelector({
                     </span>
                   )}
                 </button>
-                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                {/* Compact menu */}
+                <div className="relative">
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-6 w-6 p-0 text-xs"
-                    onClick={() => {
-                      setEditingSceneId(scene.id);
-                      setEditingName(scene.name);
+                    className="h-6 w-6 p-0 text-xs md:opacity-0 md:group-hover:opacity-100 transition-opacity"
+                    onClick={(e) => {
+                      const rect = (e.currentTarget as HTMLButtonElement).getBoundingClientRect();
+                      setMenuPosition({ top: rect.bottom + 4, left: rect.right - 144 }); // 144 ~= menu width
+                      setMenuOpenId((id) => (id === scene.id ? null : scene.id));
                     }}
-                    title="Rename scene"
+                    aria-label="Scene actions"
+                    title="Scene actions"
                   >
-                    ✏️
+                    ⋯
                   </Button>
-                  {scenes.length > 1 && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-6 w-6 p-0 text-xs hover:text-destructive"
-                      onClick={() => handleDeleteScene(scene.id)}
-                      title="Delete scene"
-                    >
-                      🗑️
-                    </Button>
+                  {menuOpenId === scene.id && menuPosition && (
+                    <Portal>
+                      <div
+                        className="fixed z-[100] w-36 rounded-md border bg-popover shadow-md"
+                        style={{ top: menuPosition.top, left: menuPosition.left }}
+                      >
+                        <button
+                          className="w-full text-left px-3 py-2 text-sm hover:bg-accent"
+                          onClick={() => {
+                            setEditingSceneId(scene.id);
+                            setEditingName(scene.name);
+                            setMenuOpenId(null);
+                          }}
+                        >
+                          Rename
+                        </button>
+                        {scenes.length > 1 && (
+                          <button
+                            className="w-full text-left px-3 py-2 text-sm text-destructive hover:bg-accent"
+                            onClick={() => {
+                              setDeleteTarget(scene);
+                              setMenuOpenId(null);
+                            }}
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
+                    </Portal>
                   )}
                 </div>
               </div>
             )}
-          </div>
-        ))}
+            </Reorder.Item>
+          ))}
+        </Reorder.Group>
 
         {/* Create Scene Button/Form */}
         {isCreating ? (
@@ -426,6 +499,17 @@ export function SceneSelector({
           )}
         </div>
       )}
+      <ConfirmDeleteDialog
+        open={!!deleteTarget}
+        title="Delete scene?"
+        description="This will permanently delete the scene and all its videos. This action cannot be undone."
+        nameToType={deleteTarget?.name || ""}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          await handleDeleteScene(deleteTarget.id);
+        }}
+        onClose={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

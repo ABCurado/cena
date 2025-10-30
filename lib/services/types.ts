@@ -13,7 +13,7 @@ export type VideoTaskStatus = "pending" | "processing" | "completed" | "failed";
 /**
  * Video tag type (mutually exclusive tags)
  */
-export type VideoTag = "selected" | "funny" | "best" | null;
+export type VideoTag = "selected" | "funny" | "best" | "trash" | null;
 
 /**
  * Video generation task
@@ -322,9 +322,9 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
   // Vidu models
   {
     id: "vidu-q2",
-    apiModel: "vidu:3@0",
-    name: "Vidu Q2",
-    description: "Enhanced video generation with improved fidelity - 1080p, 8s",
+    apiModel: "vidu:3@1",
+    name: "Vidu Q2 Pro",
+    description: "High-fidelity video with cinematic motion range - 1080p, 8s",
     badge: "📹",
     price: 0.55,
     resolution: "1080p",
@@ -335,9 +335,9 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
   },
   {
     id: "vidu-q2-turbo",
-    apiModel: "vidu:3@1",
+    apiModel: "vidu:3@2",
     name: "Vidu Q2 Turbo",
-    description: "Faster Q2 generation for quick iterations - 720p, 8s",
+    description: "Fast Q2 with reduced generation time - 720p, 8s",
     badge: "⚡",
     price: 0.165,
     resolution: "720p",
@@ -493,6 +493,7 @@ export interface VideoRecord {
     selected: number;
     funny: number;
     best: number;
+    trash: number;
   };
   userVotedTags: string[]; // Array of tag names the user has voted for
 }
@@ -517,11 +518,13 @@ export function getTagInfo(
 
   switch (tag) {
     case "selected":
-      return { emoji: "⭐", label: "Selected" };
+      return { emoji: "💎", label: "Good" };
     case "funny":
-      return { emoji: "🔥", label: "Funny" };
+      return { emoji: "👀", label: "Interesting" };
     case "best":
-      return { emoji: "🏆", label: "Best" };
+      return { emoji: "😂", label: "Fun" };
+    case "trash":
+      return { emoji: "🗑️", label: "Trash" };
     default:
       return null;
   }
