@@ -111,7 +111,7 @@ export function SceneZeroAssets({
           body: JSON.stringify({ assetIds: newOrder.map((a) => a.id) }),
         }
       );
-      const data = await res.json();
+      const data = (await res.json()) as { success: boolean; error?: string };
       if (!data.success) throw new Error(data.error || "Failed to reorder");
     } catch (e) {
       toast({
