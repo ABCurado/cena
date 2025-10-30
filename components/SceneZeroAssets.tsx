@@ -21,8 +21,8 @@ export function SceneZeroAssets({ workspaceId, sceneId }: SceneZeroAssetsProps) 
 
   async function load() {
     const res = await fetch(`/api/workspaces/${workspaceId}/scenes/${sceneId}/assets`);
-    const data = await res.json();
-    if (data.success) setAssets(data.data);
+    const data = (await res.json()) as { success: boolean; data: SceneAsset[]; error?: string };
+    if (data.success && Array.isArray(data.data)) setAssets(data.data);
   }
 
   useEffect(() => {
@@ -43,7 +43,7 @@ export function SceneZeroAssets({ workspaceId, sceneId }: SceneZeroAssetsProps) 
         `/api/workspaces/${workspaceId}/scenes/${sceneId}/assets/upload`,
         { method: "POST", body: form }
       );
-      const data = await res.json();
+      const data = (await res.json()) as { success: boolean; data?: SceneAsset; error?: string };
       if (!data.success) throw new Error(data.error || "Upload failed");
       toast({ title: "Uploaded", description: `${type} added to Scene 0` });
       setName("");
@@ -62,7 +62,7 @@ export function SceneZeroAssets({ workspaceId, sceneId }: SceneZeroAssetsProps) 
       `/api/workspaces/${workspaceId}/scenes/${sceneId}/assets/${assetId}`,
       { method: "DELETE" }
     );
-    const data = await res.json();
+    const data = (await res.json()) as { success: boolean; error?: string };
     if (!data.success) {
       toast({ title: "Error", description: data.error || "Delete failed", variant: "destructive" });
       return;

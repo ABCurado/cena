@@ -433,6 +433,14 @@ export interface Scene {
   is_special?: number; // 1 for special scenes (e.g., Scene 0)
   special_kind?: SceneSpecialKind | null; // 'scene-0' | null
   video_count?: number; // Optional, populated in list view
+  // Optional aggregated tag vote counts for ranking (may be omitted by some queries)
+  selected_count?: number;
+  funny_count?: number;
+  best_count?: number;
+  trash_count?: number;
+  // Computed rank for ordering scenes in UI (lower is higher priority)
+  // 1: good(selected) > 2: interesting(funny) > 3: funny(best) > 4: nothing > 5: trash
+  rank?: number;
 }
 
 /**
