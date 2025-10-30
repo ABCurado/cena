@@ -412,10 +412,7 @@ export default function WorkspaceDetailPage() {
             <Card className="p-6">
               <div className="mb-6">
                 <h2 className="text-2xl font-bold flex items-center gap-2">
-                  Intro Assets (Scene 0)
-                  <span className="text-xs px-2 py-0.5 rounded bg-amber-500/15 text-amber-600 border border-amber-500/30">
-                    Assets-only
-                  </span>
+                  Assets (Scene 0)
                 </h2>
                 <p className="text-sm text-muted-foreground mt-1">
                   Upload intro video, branding images, or background audio.
@@ -638,10 +635,10 @@ export default function WorkspaceDetailPage() {
                 </Button>
               </Card>
 
-              {/* Recent Videos */}
+              {/* Videos */}
               <div>
                 <div className="flex items-center justify-between mb-6">
-                  <h2 className="text-2xl font-bold">Recent Videos</h2>
+                  <h2 className="text-2xl font-bold">Videos</h2>
                   <Button
                     onClick={() => setIsUploadModalOpen(true)}
                     variant="outline"
@@ -669,6 +666,7 @@ export default function WorkspaceDetailPage() {
                 <WorkspaceVideoHistory
                   videos={workspace.videos}
                   workspaceId={workspaceId}
+                  onTagChange={fetchWorkspace}
                 />
               </div>
             </>

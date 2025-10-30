@@ -1,8 +1,8 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
+import { Input } from "@/components/ui/input";
 import { Portal } from "@/components/ui/portal";
 import { useToast } from "@/hooks/use-toast";
 import { Scene } from "@/lib/services/types";
@@ -33,7 +33,10 @@ export function SceneSelector({
   const [descriptionValue, setDescriptionValue] = useState("");
   const [orderedScenes, setOrderedScenes] = useState<Scene[]>(scenes);
   const [menuOpenId, setMenuOpenId] = useState<number | null>(null);
-  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
+  const [menuPosition, setMenuPosition] = useState<{
+    top: number;
+    left: number;
+  } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Scene | null>(null);
   const saveTimerRef = useRef<number | null>(null);
 
@@ -230,7 +233,10 @@ export function SceneSelector({
   };
 
   // Persist reorder with debounce when order changes
-  const originalIds = useMemo(() => scenes.map((s) => s.id).join(","), [scenes]);
+  const originalIds = useMemo(
+    () => scenes.map((s) => s.id).join(","),
+    [scenes]
+  );
   useEffect(() => {
     const currentIds = orderedScenes.map((s) => s.id).join(",");
     if (currentIds === originalIds) return;
@@ -246,11 +252,13 @@ export function SceneSelector({
           }
         );
         const data = (await res.json()) as { success: boolean; error?: string };
-        if (!data.success) throw new Error(data.error || "Failed to reorder scenes");
+        if (!data.success)
+          throw new Error(data.error || "Failed to reorder scenes");
       } catch (err) {
         toast({
           title: "Error",
-          description: err instanceof Error ? err.message : "Failed to reorder scenes",
+          description:
+            err instanceof Error ? err.message : "Failed to reorder scenes",
           variant: "destructive",
         });
         setOrderedScenes(scenes);
@@ -280,119 +288,129 @@ export function SceneSelector({
               transition={{ type: "spring", stiffness: 500, damping: 40 }}
               className="flex items-center gap-1"
             >
-            {editingSceneId === scene.id ? (
-              <div className="flex items-center gap-1 px-3 py-2 border rounded-lg bg-secondary">
-                <Input
-                  value={editingName}
-                  onChange={(e) => setEditingName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      handleRenameScene(scene.id);
-                    } else if (e.key === "Escape") {
-                      setEditingSceneId(null);
-                      setEditingName("");
-                    }
-                  }}
-                  className="h-6 w-32"
-                  autoFocus
-                />
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-6 px-2"
-                  onClick={() => handleRenameScene(scene.id)}
-                >
-                  ✓
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-6 px-2"
-                  onClick={() => {
-                    setEditingSceneId(null);
-                    setEditingName("");
-                  }}
-                >
-                  ✕
-                </Button>
-              </div>
-            ) : (
-              <div className="relative flex items-center gap-1 group">
-                <button
-                  onClick={() => onSceneSelect(scene.id)}
-                  className={`px-4 py-2 rounded-lg transition-colors whitespace-nowrap ${
-                    currentSceneId === scene.id
-                      ? "bg-primary text-primary-foreground font-medium"
-                      : "bg-secondary hover:bg-secondary/80"
-                  } ${scene.is_special === 1 ? "ring-1 ring-yellow-400" : ""}`}
-                >
-                  {scene.name}
-                  {scene.is_special === 1 && (
-                    <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 border border-amber-500/30">
-                      Intro assets
-                    </span>
-                  )}
-                  {scene.video_count !== undefined && scene.video_count > 0 && (
-                    <span className="ml-2 text-xs opacity-70">
-                      ({scene.video_count})
-                    </span>
-                  )}
-                </button>
-                {/* Compact menu */}
-                <div className="relative">
+              {editingSceneId === scene.id ? (
+                <div className="flex items-center gap-1 px-3 py-2 border rounded-lg bg-secondary">
+                  <Input
+                    value={editingName}
+                    onChange={(e) => setEditingName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        handleRenameScene(scene.id);
+                      } else if (e.key === "Escape") {
+                        setEditingSceneId(null);
+                        setEditingName("");
+                      }
+                    }}
+                    className="h-6 w-32"
+                    autoFocus
+                  />
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-6 w-6 p-0 text-xs md:opacity-0 md:group-hover:opacity-100 transition-opacity"
-                    onClick={(e) => {
-                      const rect = (e.currentTarget as HTMLButtonElement).getBoundingClientRect();
-                      setMenuPosition({ top: rect.bottom + 4, left: rect.right - 144 }); // 144 ~= menu width
-                      setMenuOpenId((id) => (id === scene.id ? null : scene.id));
-                    }}
-                    aria-label="Scene actions"
-                    title="Scene actions"
+                    className="h-6 px-2"
+                    onClick={() => handleRenameScene(scene.id)}
                   >
-                    ⋯
+                    ✓
                   </Button>
-                  {menuOpenId === scene.id && menuPosition && (
-                    <Portal>
-                      <div
-                        className="fixed z-[100] w-36 rounded-md border bg-popover shadow-md"
-                        style={{ top: menuPosition.top, left: menuPosition.left }}
-                      >
-                        {scene.is_special === 1 ? (
-                          <div className="px-3 py-2 text-xs text-muted-foreground">Scene 0 is locked</div>
-                        ) : (
-                          <>
-                            <button
-                              className="w-full text-left px-3 py-2 text-sm hover:bg-accent"
-                              onClick={() => {
-                                setEditingSceneId(scene.id);
-                                setEditingName(scene.name);
-                                setMenuOpenId(null);
-                              }}
-                            >
-                              Rename
-                            </button>
-                            {scenes.length > 1 && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-6 px-2"
+                    onClick={() => {
+                      setEditingSceneId(null);
+                      setEditingName("");
+                    }}
+                  >
+                    ✕
+                  </Button>
+                </div>
+              ) : (
+                <div className="relative flex items-center gap-1 group">
+                  <button
+                    onClick={() => onSceneSelect(scene.id)}
+                    className={`px-4 py-2 rounded-lg transition-colors whitespace-nowrap ${
+                      currentSceneId === scene.id
+                        ? "bg-primary text-primary-foreground font-medium"
+                        : "bg-secondary hover:bg-secondary/80"
+                    } ${
+                      scene.is_special === 1 ? "ring-1 ring-yellow-400" : ""
+                    }`}
+                  >
+                    {scene.name}
+                    {scene.video_count !== undefined &&
+                      scene.video_count > 0 && (
+                        <span className="ml-2 text-xs opacity-70">
+                          ({scene.video_count})
+                        </span>
+                      )}
+                  </button>
+                  {/* Compact menu */}
+                  <div className="relative">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 w-6 p-0 text-xs md:opacity-0 md:group-hover:opacity-100 transition-opacity"
+                      onClick={(e) => {
+                        const rect = (
+                          e.currentTarget as HTMLButtonElement
+                        ).getBoundingClientRect();
+                        setMenuPosition({
+                          top: rect.bottom + 4,
+                          left: rect.right - 144,
+                        }); // 144 ~= menu width
+                        setMenuOpenId((id) =>
+                          id === scene.id ? null : scene.id
+                        );
+                      }}
+                      aria-label="Scene actions"
+                      title="Scene actions"
+                    >
+                      ⋯
+                    </Button>
+                    {menuOpenId === scene.id && menuPosition && (
+                      <Portal>
+                        <div
+                          className="fixed z-[100] w-36 rounded-md border bg-popover shadow-md"
+                          style={{
+                            top: menuPosition.top,
+                            left: menuPosition.left,
+                          }}
+                        >
+                          {scene.is_special === 1 ? (
+                            <div className="px-3 py-2 text-xs text-muted-foreground">
+                              Scene 0 is locked
+                            </div>
+                          ) : (
+                            <>
                               <button
-                                className="w-full text-left px-3 py-2 text-sm text-destructive hover:bg-accent"
+                                className="w-full text-left px-3 py-2 text-sm hover:bg-accent"
                                 onClick={() => {
-                                  setDeleteTarget(scene);
+                                  setEditingSceneId(scene.id);
+                                  setEditingName(scene.name);
                                   setMenuOpenId(null);
                                 }}
                               >
-                                Delete
+                                Rename
                               </button>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    </Portal>
-                  )}
+                              {scenes.length > 1 && (
+                                <button
+                                  className="w-full text-left px-3 py-2 text-sm text-destructive hover:bg-accent"
+                                  onClick={() => {
+                                    setDeleteTarget(scene);
+                                    setMenuOpenId(null);
+                                  }}
+                                >
+                                  Delete
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </Portal>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
             </Reorder.Item>
           ))}
         </Reorder.Group>

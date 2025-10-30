@@ -11,11 +11,13 @@ import { useEffect, useState } from "react";
 interface WorkspaceVideoHistoryProps {
   videos: VideoRecord[];
   workspaceId: number;
+  onTagChange?: () => void;
 }
 
 export function WorkspaceVideoHistory({
   videos,
   workspaceId,
+  onTagChange,
 }: WorkspaceVideoHistoryProps) {
   const { toast } = useToast();
   // Use local state to handle tag updates
@@ -161,6 +163,8 @@ export function WorkspaceVideoHistory({
                             : v
                         )
                       );
+                      // Ask parent to refresh workspace so scene ordering reflects new votes
+                      onTagChange?.();
                     }}
                   />
                   <button

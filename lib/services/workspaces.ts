@@ -59,10 +59,46 @@ export async function getWorkspace(
       return null;
     }
 
-    // Get scenes (ordered by order_index)
+    // Get scenes ranked by aggregated tag votes (Scene 0 first)
     const scenesResult = await db
       .prepare(
-        "SELECT * FROM scenes WHERE workspace_id = ? ORDER BY order_index ASC"
+        `
+        WITH ranked_scenes AS (
+          SELECT 
+            s.*,
+            COUNT(DISTINCT vh.id) AS video_count,
+            COALESCE(SUM(CASE WHEN vtv.tag = 'selected' THEN 1 ELSE 0 END), 0) AS selected_count,
+            COALESCE(SUM(CASE WHEN vtv.tag = 'funny' THEN 1 ELSE 0 END), 0) AS funny_count,
+            COALESCE(SUM(CASE WHEN vtv.tag = 'best' THEN 1 ELSE 0 END), 0) AS best_count,
+            COALESCE(SUM(CASE WHEN vtv.tag = 'trash' THEN 1 ELSE 0 END), 0) AS trash_count,
+            CASE 
+              WHEN COALESCE(SUM(CASE WHEN vtv.tag = 'selected' THEN 1 ELSE 0 END), 0) > 0 THEN 1
+              WHEN COALESCE(SUM(CASE WHEN vtv.tag = 'funny' THEN 1 ELSE 0 END), 0) > 0 THEN 2
+              WHEN COALESCE(SUM(CASE WHEN vtv.tag = 'best' THEN 1 ELSE 0 END), 0) > 0 THEN 3
+              WHEN (
+                COALESCE(SUM(CASE WHEN vtv.tag = 'selected' THEN 1 ELSE 0 END), 0) +
+                COALESCE(SUM(CASE WHEN vtv.tag = 'funny' THEN 1 ELSE 0 END), 0) +
+                COALESCE(SUM(CASE WHEN vtv.tag = 'best' THEN 1 ELSE 0 END), 0) +
+                COALESCE(SUM(CASE WHEN vtv.tag = 'trash' THEN 1 ELSE 0 END), 0)
+              ) = 0 THEN 4
+              ELSE 5
+            END AS rank
+          FROM scenes s
+          LEFT JOIN video_history vh ON vh.scene_id = s.id
+          LEFT JOIN video_tag_votes vtv ON vtv.video_id = vh.id
+          WHERE s.workspace_id = ?
+          GROUP BY s.id
+        )
+        SELECT * FROM ranked_scenes
+        ORDER BY 
+          CASE WHEN is_special = 1 AND special_kind = 'scene-0' THEN 0 ELSE 1 END,
+          rank ASC,
+          selected_count DESC,
+          funny_count DESC,
+          best_count DESC,
+          trash_count ASC,
+          order_index ASC
+      `
       )
       .bind(workspaceId)
       .all();
@@ -561,14 +597,41 @@ export async function getScenes(
     const result = await db
       .prepare(
         `
-        SELECT 
-          s.*,
-          COUNT(DISTINCT vh.id) as video_count
-        FROM scenes s
-        LEFT JOIN video_history vh ON vh.scene_id = s.id
-        WHERE s.workspace_id = ?
-        GROUP BY s.id
-        ORDER BY s.order_index ASC
+        WITH ranked_scenes AS (
+          SELECT 
+            s.*,
+            COUNT(DISTINCT vh.id) AS video_count,
+            COALESCE(SUM(CASE WHEN vtv.tag = 'selected' THEN 1 ELSE 0 END), 0) AS selected_count,
+            COALESCE(SUM(CASE WHEN vtv.tag = 'funny' THEN 1 ELSE 0 END), 0) AS funny_count,
+            COALESCE(SUM(CASE WHEN vtv.tag = 'best' THEN 1 ELSE 0 END), 0) AS best_count,
+            COALESCE(SUM(CASE WHEN vtv.tag = 'trash' THEN 1 ELSE 0 END), 0) AS trash_count,
+            CASE 
+              WHEN COALESCE(SUM(CASE WHEN vtv.tag = 'selected' THEN 1 ELSE 0 END), 0) > 0 THEN 1
+              WHEN COALESCE(SUM(CASE WHEN vtv.tag = 'funny' THEN 1 ELSE 0 END), 0) > 0 THEN 2
+              WHEN COALESCE(SUM(CASE WHEN vtv.tag = 'best' THEN 1 ELSE 0 END), 0) > 0 THEN 3
+              WHEN (
+                COALESCE(SUM(CASE WHEN vtv.tag = 'selected' THEN 1 ELSE 0 END), 0) +
+                COALESCE(SUM(CASE WHEN vtv.tag = 'funny' THEN 1 ELSE 0 END), 0) +
+                COALESCE(SUM(CASE WHEN vtv.tag = 'best' THEN 1 ELSE 0 END), 0) +
+                COALESCE(SUM(CASE WHEN vtv.tag = 'trash' THEN 1 ELSE 0 END), 0)
+              ) = 0 THEN 4
+              ELSE 5
+            END AS rank
+          FROM scenes s
+          LEFT JOIN video_history vh ON vh.scene_id = s.id
+          LEFT JOIN video_tag_votes vtv ON vtv.video_id = vh.id
+          WHERE s.workspace_id = ?
+          GROUP BY s.id
+        )
+        SELECT * FROM ranked_scenes
+        ORDER BY 
+          CASE WHEN is_special = 1 AND special_kind = 'scene-0' THEN 0 ELSE 1 END,
+          rank ASC,
+          selected_count DESC,
+          funny_count DESC,
+          best_count DESC,
+          trash_count ASC,
+          order_index ASC
       `
       )
       .bind(workspaceId)
