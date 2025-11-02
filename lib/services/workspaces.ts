@@ -14,23 +14,55 @@ import type {
 } from "./types";
 
 /**
- * Get all workspaces with video counts
+ * Validate that a workspace belongs to the specified organization
+ * Returns the workspace if valid, null otherwise
  */
-export async function getWorkspaces(db: D1Database): Promise<Workspace[]> {
+export async function validateWorkspaceOrganization(
+  db: D1Database,
+  workspaceId: number,
+  organizationId: string | null
+): Promise<Workspace | null> {
+  if (!organizationId) {
+    return null; // Must have organization
+  }
+
+  const workspace = await db
+    .prepare("SELECT * FROM workspaces WHERE id = ? AND organization_id = ?")
+    .bind(workspaceId, organizationId)
+    .first();
+
+  return (workspace as unknown as Workspace) || null;
+}
+
+/**
+ * Get all workspaces with video counts, filtered by organization
+ */
+export async function getWorkspaces(
+  db: D1Database,
+  organizationId: string | null
+): Promise<Workspace[]> {
   try {
-    const results = await db
-      .prepare(
-        `
-      SELECT 
-        w.*,
-        COUNT(DISTINCT vh.id) as video_count
-      FROM workspaces w
-      LEFT JOIN video_history vh ON vh.workspace_id = w.id
-      GROUP BY w.id
-      ORDER BY w.created_at DESC
-    `
-      )
-      .all();
+    let query;
+    let params: any[];
+
+    if (organizationId) {
+      query = `
+        SELECT 
+          w.*,
+          COUNT(DISTINCT vh.id) as video_count
+        FROM workspaces w
+        LEFT JOIN video_history vh ON vh.workspace_id = w.id
+        WHERE w.organization_id = ?
+        GROUP BY w.id
+        ORDER BY w.created_at DESC
+      `;
+      params = [organizationId];
+    } else {
+      // If no organization, return empty array (user must have organization)
+      return [];
+    }
+
+    const results = await db.prepare(query).bind(...params).all();
 
     return (results.results || []) as unknown as Workspace[];
   } catch (error) {
@@ -46,7 +78,8 @@ export async function getWorkspace(
   db: D1Database,
   workspaceId: number,
   sceneId?: number,
-  userId?: string | null
+  userId?: string | null,
+  organizationId?: string | null
 ): Promise<WorkspaceWithDetails | null> {
   try {
     // Get workspace
@@ -57,6 +90,12 @@ export async function getWorkspace(
 
     if (!workspaceResult) {
       return null;
+    }
+
+    // Validate organization membership
+    const workspaceRecord = workspaceResult as unknown as Workspace;
+    if (organizationId && workspaceRecord.organization_id !== organizationId) {
+      return null; // Workspace doesn't belong to active organization
     }
 
     // Get scenes ranked by aggregated tag votes (Scene 0 first)
@@ -92,12 +131,12 @@ export async function getWorkspace(
         SELECT * FROM ranked_scenes
         ORDER BY 
           CASE WHEN is_special = 1 AND special_kind = 'scene-0' THEN 0 ELSE 1 END,
+          order_index ASC,
           rank ASC,
           selected_count DESC,
           funny_count DESC,
           best_count DESC,
-          trash_count ASC,
-          order_index ASC
+          trash_count ASC
       `
       )
       .bind(workspaceId)
@@ -207,7 +246,20 @@ export async function getWorkspace(
     return workspace;
   } catch (error) {
     console.error("Error fetching workspace:", error);
-    throw new Error("Failed to fetch workspace");
+
+    // Log more details for debugging
+    if (error instanceof Error) {
+      console.error("Error name:", error.name);
+      console.error("Error message:", error.message);
+      console.error("Error stack:", error.stack);
+    }
+
+    // Re-throw with more context
+    throw new Error(
+      `Failed to fetch workspace: ${
+        error instanceof Error ? error.message : String(error)
+      }`
+    );
   }
 }
 
@@ -216,16 +268,16 @@ export async function getWorkspace(
  */
 export async function createWorkspace(
   db: D1Database,
-  data: { name: string; description?: string }
+  data: { name: string; description?: string; organizationId: string }
 ): Promise<Workspace> {
   const now = Date.now();
 
   try {
     const result = await db
       .prepare(
-        "INSERT INTO workspaces (name, description, created_at, updated_at) VALUES (?, ?, ?, ?)"
+        "INSERT INTO workspaces (name, description, organization_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)"
       )
-      .bind(data.name, data.description || null, now, now)
+      .bind(data.name, data.description || null, data.organizationId, now, now)
       .run();
 
     const workspaceId = result.meta.last_row_id as number;
@@ -626,12 +678,12 @@ export async function getScenes(
         SELECT * FROM ranked_scenes
         ORDER BY 
           CASE WHEN is_special = 1 AND special_kind = 'scene-0' THEN 0 ELSE 1 END,
+          order_index ASC,
           rank ASC,
           selected_count DESC,
           funny_count DESC,
           best_count DESC,
-          trash_count ASC,
-          order_index ASC
+          trash_count ASC
       `
       )
       .bind(workspaceId)

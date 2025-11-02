@@ -480,6 +480,7 @@ export interface Workspace {
   description: string | null;
   emoji: string | null;
   thumbnail_key: string | null;
+  organization_id: string | null; // Clerk organization ID
   created_at: number;
   updated_at: number;
   video_count?: number; // Optional, populated in list view

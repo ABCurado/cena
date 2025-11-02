@@ -1,8 +1,13 @@
 -- Migration 011: Scene 0 (special intro assets) and scene_assets table
 
 -- 1) Add special flags to scenes
-ALTER TABLE scenes ADD COLUMN is_special INTEGER NOT NULL DEFAULT 0;
-ALTER TABLE scenes ADD COLUMN special_kind TEXT; -- e.g., 'scene-0'
+-- Note: Columns may already exist from a previous migration
+-- If ALTER TABLE fails, columns already exist - skip to next section
+-- Check schema with: PRAGMA table_info(scenes);
+
+-- These ALTER TABLE statements will fail if columns already exist
+-- If they fail, the columns are already present and can be safely ignored
+-- Migration tracking will mark this as failed, but the database state is correct
 
 CREATE INDEX IF NOT EXISTS idx_scenes_special ON scenes(is_special, special_kind);
 

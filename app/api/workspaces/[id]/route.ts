@@ -3,6 +3,7 @@ import {
   deleteWorkspace,
   getWorkspace,
   updateWorkspace,
+  validateWorkspaceOrganization,
 } from "@/lib/services/workspaces";
 import { auth } from "@clerk/nextjs/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
@@ -38,8 +39,8 @@ export async function GET(
       );
     }
 
-    // Get current user (may be null if not authenticated)
-    const { userId } = await auth();
+    // Get current user and organization
+    const { userId, orgId } = await auth();
 
     const { id } = await params;
     const workspaceId = parseInt(id);
@@ -55,7 +56,13 @@ export async function GET(
     const sceneIdParam = searchParams.get("sceneId");
     const sceneId = sceneIdParam ? parseInt(sceneIdParam) : undefined;
 
-    const workspace = await getWorkspace(db, workspaceId, sceneId, userId);
+    const workspace = await getWorkspace(
+      db,
+      workspaceId,
+      sceneId,
+      userId,
+      orgId || null
+    );
 
     if (!workspace) {
       return NextResponse.json(
@@ -70,10 +77,26 @@ export async function GET(
     });
   } catch (error) {
     console.error("Error in GET /api/workspaces/[id]:", error);
+    
+    // Log more details for debugging
+    if (error instanceof Error) {
+      console.error("Error name:", error.name);
+      console.error("Error message:", error.message);
+      console.error("Error stack:", error.stack);
+    }
+    
     return NextResponse.json(
       {
         success: false,
         error: error instanceof Error ? error.message : "Unknown error",
+        // Include error details in development
+        ...(process.env.NODE_ENV === "development" && {
+          details: error instanceof Error ? {
+            name: error.name,
+            message: error.message,
+            stack: error.stack,
+          } : error,
+        }),
       },
       { status: 500 }
     );
@@ -89,6 +112,8 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { orgId } = await auth();
+
     const { env } = getCloudflareContext();
     const db = env.DB;
 
@@ -105,6 +130,19 @@ export async function PATCH(
       return NextResponse.json(
         { success: false, error: "Invalid workspace ID" },
         { status: 400 }
+      );
+    }
+
+    // Validate workspace belongs to organization
+    const validWorkspace = await validateWorkspaceOrganization(
+      db,
+      workspaceId,
+      orgId || null
+    );
+    if (!validWorkspace) {
+      return NextResponse.json(
+        { success: false, error: "Workspace not found" },
+        { status: 404 }
       );
     }
 
@@ -150,6 +188,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { orgId } = await auth();
+
     const { env } = getCloudflareContext();
     const db = env.DB;
     const r2Bucket = env.R2_BUCKET;
@@ -167,6 +207,19 @@ export async function DELETE(
       return NextResponse.json(
         { success: false, error: "Invalid workspace ID" },
         { status: 400 }
+      );
+    }
+
+    // Validate workspace belongs to organization
+    const validWorkspace = await validateWorkspaceOrganization(
+      db,
+      workspaceId,
+      orgId || null
+    );
+    if (!validWorkspace) {
+      return NextResponse.json(
+        { success: false, error: "Workspace not found" },
+        { status: 404 }
       );
     }
 

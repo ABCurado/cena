@@ -1,4 +1,9 @@
-import { deleteScene, getScene, updateScene } from "@/lib/services/workspaces";
+import {
+  deleteScene,
+  getScene,
+  updateScene,
+  validateWorkspaceOrganization,
+} from "@/lib/services/workspaces";
 import { auth } from "@clerk/nextjs/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextRequest, NextResponse } from "next/server";
@@ -19,7 +24,7 @@ export async function GET(
 ) {
   try {
     // Check authentication
-    const { userId } = await auth();
+    const { userId, orgId } = await auth();
     if (!userId) {
       return NextResponse.json(
         { success: false, error: "Unauthorized" },
@@ -27,12 +32,13 @@ export async function GET(
       );
     }
 
-    const { sceneId } = await params;
+    const { id, sceneId } = await params;
+    const workspaceId = parseInt(id);
     const sceneIdNum = parseInt(sceneId);
 
-    if (isNaN(sceneIdNum)) {
+    if (isNaN(workspaceId) || isNaN(sceneIdNum)) {
       return NextResponse.json(
-        { success: false, error: "Invalid scene ID" },
+        { success: false, error: "Invalid workspace or scene ID" },
         { status: 400 }
       );
     }
@@ -45,9 +51,30 @@ export async function GET(
       throw new Error("Database not configured");
     }
 
+    // Validate workspace belongs to organization
+    const workspace = await validateWorkspaceOrganization(
+      db,
+      workspaceId,
+      orgId || null
+    );
+    if (!workspace) {
+      return NextResponse.json(
+        { success: false, error: "Workspace not found" },
+        { status: 404 }
+      );
+    }
+
     const scene = await getScene(db, sceneIdNum);
 
     if (!scene) {
+      return NextResponse.json(
+        { success: false, error: "Scene not found" },
+        { status: 404 }
+      );
+    }
+
+    // Verify scene belongs to this workspace
+    if (scene.workspace_id !== workspaceId) {
       return NextResponse.json(
         { success: false, error: "Scene not found" },
         { status: 404 }
@@ -80,7 +107,7 @@ export async function PATCH(
 ) {
   try {
     // Check authentication
-    const { userId } = await auth();
+    const { userId, orgId } = await auth();
     if (!userId) {
       return NextResponse.json(
         { success: false, error: "Unauthorized" },
@@ -88,12 +115,13 @@ export async function PATCH(
       );
     }
 
-    const { sceneId } = await params;
+    const { id, sceneId } = await params;
+    const workspaceId = parseInt(id);
     const sceneIdNum = parseInt(sceneId);
 
-    if (isNaN(sceneIdNum)) {
+    if (isNaN(workspaceId) || isNaN(sceneIdNum)) {
       return NextResponse.json(
-        { success: false, error: "Invalid scene ID" },
+        { success: false, error: "Invalid workspace or scene ID" },
         { status: 400 }
       );
     }
@@ -110,11 +138,33 @@ export async function PATCH(
       throw new Error("Database not configured");
     }
 
-    const scene = await updateScene(db, sceneIdNum, data);
+    // Validate workspace belongs to organization
+    const workspace = await validateWorkspaceOrganization(
+      db,
+      workspaceId,
+      orgId || null
+    );
+    if (!workspace) {
+      return NextResponse.json(
+        { success: false, error: "Workspace not found" },
+        { status: 404 }
+      );
+    }
+
+    // Verify scene belongs to this workspace
+    const scene = await getScene(db, sceneIdNum);
+    if (!scene || scene.workspace_id !== workspaceId) {
+      return NextResponse.json(
+        { success: false, error: "Scene not found" },
+        { status: 404 }
+      );
+    }
+
+    const updatedScene = await updateScene(db, sceneIdNum, data);
 
     return NextResponse.json({
       success: true,
-      data: scene,
+      data: updatedScene,
     });
   } catch (error) {
     console.error("Error updating scene:", error);
@@ -151,7 +201,7 @@ export async function DELETE(
 ) {
   try {
     // Check authentication
-    const { userId } = await auth();
+    const { userId, orgId } = await auth();
     if (!userId) {
       return NextResponse.json(
         { success: false, error: "Unauthorized" },
@@ -159,12 +209,13 @@ export async function DELETE(
       );
     }
 
-    const { sceneId } = await params;
+    const { id, sceneId } = await params;
+    const workspaceId = parseInt(id);
     const sceneIdNum = parseInt(sceneId);
 
-    if (isNaN(sceneIdNum)) {
+    if (isNaN(workspaceId) || isNaN(sceneIdNum)) {
       return NextResponse.json(
-        { success: false, error: "Invalid scene ID" },
+        { success: false, error: "Invalid workspace or scene ID" },
         { status: 400 }
       );
     }
@@ -175,6 +226,28 @@ export async function DELETE(
 
     if (!db) {
       throw new Error("Database not configured");
+    }
+
+    // Validate workspace belongs to organization
+    const workspace = await validateWorkspaceOrganization(
+      db,
+      workspaceId,
+      orgId || null
+    );
+    if (!workspace) {
+      return NextResponse.json(
+        { success: false, error: "Workspace not found" },
+        { status: 404 }
+      );
+    }
+
+    // Verify scene belongs to this workspace
+    const scene = await getScene(db, sceneIdNum);
+    if (!scene || scene.workspace_id !== workspaceId) {
+      return NextResponse.json(
+        { success: false, error: "Scene not found" },
+        { status: 404 }
+      );
     }
 
     await deleteScene(db, sceneIdNum);

@@ -1,4 +1,8 @@
-import { createScene, getScenes } from "@/lib/services/workspaces";
+import {
+  createScene,
+  getScenes,
+  validateWorkspaceOrganization,
+} from "@/lib/services/workspaces";
 import { auth } from "@clerk/nextjs/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextRequest, NextResponse } from "next/server";
@@ -19,7 +23,7 @@ export async function GET(
 ) {
   try {
     // Check authentication
-    const { userId } = await auth();
+    const { userId, orgId } = await auth();
     if (!userId) {
       return NextResponse.json(
         { success: false, error: "Unauthorized" },
@@ -43,6 +47,19 @@ export async function GET(
 
     if (!db) {
       throw new Error("Database not configured");
+    }
+
+    // Validate workspace belongs to organization
+    const workspace = await validateWorkspaceOrganization(
+      db,
+      workspaceId,
+      orgId || null
+    );
+    if (!workspace) {
+      return NextResponse.json(
+        { success: false, error: "Workspace not found" },
+        { status: 404 }
+      );
     }
 
     const scenes = await getScenes(db, workspaceId);
@@ -74,7 +91,7 @@ export async function POST(
 ) {
   try {
     // Check authentication
-    const { userId } = await auth();
+    const { userId, orgId } = await auth();
     if (!userId) {
       return NextResponse.json(
         { success: false, error: "Unauthorized" },
@@ -102,6 +119,19 @@ export async function POST(
 
     if (!db) {
       throw new Error("Database not configured");
+    }
+
+    // Validate workspace belongs to organization
+    const workspace = await validateWorkspaceOrganization(
+      db,
+      workspaceId,
+      orgId || null
+    );
+    if (!workspace) {
+      return NextResponse.json(
+        { success: false, error: "Workspace not found" },
+        { status: 404 }
+      );
     }
 
     const scene = await createScene(db, workspaceId, {

@@ -1,5 +1,9 @@
 import { uploadImageToR2 } from "@/lib/services/r2";
-import { createWorkspaceImage } from "@/lib/services/workspaces";
+import {
+  createWorkspaceImage,
+  validateWorkspaceOrganization,
+} from "@/lib/services/workspaces";
+import { auth } from "@clerk/nextjs/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -14,6 +18,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { orgId } = await auth();
+
     const { env } = getCloudflareContext();
     const db = env.DB;
 
@@ -30,6 +36,19 @@ export async function GET(
       return NextResponse.json(
         { success: false, error: "Invalid workspace ID" },
         { status: 400 }
+      );
+    }
+
+    // Validate workspace belongs to organization
+    const workspace = await validateWorkspaceOrganization(
+      db,
+      workspaceId,
+      orgId || null
+    );
+    if (!workspace) {
+      return NextResponse.json(
+        { success: false, error: "Workspace not found" },
+        { status: 404 }
       );
     }
 
@@ -65,6 +84,8 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { orgId } = await auth();
+
     const { env } = getCloudflareContext();
     const db = env.DB;
     const r2Bucket = env.R2_BUCKET;
@@ -89,6 +110,19 @@ export async function POST(
       return NextResponse.json(
         { success: false, error: "Invalid workspace ID" },
         { status: 400 }
+      );
+    }
+
+    // Validate workspace belongs to organization
+    const workspace = await validateWorkspaceOrganization(
+      db,
+      workspaceId,
+      orgId || null
+    );
+    if (!workspace) {
+      return NextResponse.json(
+        { success: false, error: "Workspace not found" },
+        { status: 404 }
       );
     }
 

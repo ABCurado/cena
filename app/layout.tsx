@@ -6,6 +6,7 @@ import {
   SignedIn,
   SignedOut,
   UserButton,
+  OrganizationSwitcher,
 } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
@@ -68,6 +69,7 @@ export default function RootLayout({
                   </div>
                 </SignedOut>
                 <SignedIn>
+                  <OrganizationSwitcher />
                   <UserButton />
                 </SignedIn>
               </div>
