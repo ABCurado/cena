@@ -129,29 +129,70 @@ npm run preview
 
 ---
 
-### Deploy
+### Deploy Commands
+
+The project has two workers that need to be deployed:
+
+#### Deploy API Worker
 
 ```bash
-npm run deploy
+npm run deploy:api
 ```
 
 **What it does:**
 
-1. Builds the application with OpenNext
-2. Deploys to Cloudflare Workers
+1. Builds the Next.js application with OpenNext
+2. Deploys the main API worker to Cloudflare Workers
 3. Uploads assets to Cloudflare
 4. Makes your app live at `https://cena.abcurado.workers.dev`
 
 **When to use:**
 
 - After testing with preview
+- When making changes to the main API/UI
 - To push changes to production
-- To make updates live
+
+#### Deploy Video Processor Worker
+
+```bash
+npm run deploy:processor
+```
+
+**What it does:**
+
+1. Deploys the video processor worker (handles queue processing)
+2. Configures queue consumer for video generation tasks
+3. Sets up cron triggers for task processing
+
+**When to use:**
+
+- When making changes to `workers/video-processor.ts`
+- When updating queue configuration
+- After deploying API worker that uses queues
+
+#### Deploy Both Workers
+
+```bash
+npm run deploy:all
+```
+
+**What it does:**
+
+1. Builds the API worker
+2. Deploys both API and processor workers in parallel
+3. Ensures both are synchronized
+
+**When to use:**
+
+- Full production deployments
+- After major changes affecting both workers
+- Initial setup
 
 **Requirements:**
 
-- Must be logged in to Wrangler
+- Must be logged in to Wrangler (`npx wrangler login`)
 - Must have proper permissions
+- Database migrations must be up to date (see [D1 Database Migrations](#d1-database-migrations))
 
 ---
 
@@ -308,7 +349,8 @@ npx wrangler d1 create cena-history
     {
       "binding": "DB",
       "database_name": "cena-history",
-      "database_id": "<your-database-id>"
+      "database_id": "<your-database-id>",
+      "migrations_dir": "database/migrations"
     }
   ]
 }
@@ -316,13 +358,15 @@ npx wrangler d1 create cena-history
 
 ---
 
-#### Run SQL File (Migrations)
+#### Run Initial Schema
+
+**First-time setup only:**
 
 ```bash
-npx wrangler d1 execute DATABASE_NAME --remote --file=SQL_FILE
+npx wrangler d1 execute DATABASE_NAME --remote --file=database/schema.sql
 ```
 
-**Example - Initial Schema:**
+**Example:**
 
 ```bash
 npx wrangler d1 execute cena-history --remote --file=database/schema.sql
@@ -330,9 +374,68 @@ npx wrangler d1 execute cena-history --remote --file=database/schema.sql
 
 **What it does:**
 
-- Runs SQL commands from a file
-- `--remote` targets production database
-- Omit `--remote` for local development database
+- Creates initial database tables and indexes
+- Only needed for fresh database setup
+- After this, use migrations for all schema changes
+
+---
+
+#### D1 Database Migrations
+
+**Apply Migrations to Production:**
+
+```bash
+npx wrangler d1 migrations apply DATABASE_NAME --remote
+```
+
+**Example:**
+
+```bash
+npx wrangler d1 migrations apply cena-history --remote
+```
+
+**What it does:**
+
+- Reads all migration files from `database/migrations/` (as configured in `wrangler.jsonc`)
+- Applies only new migrations that haven't been run
+- Tracks applied migrations in D1's internal `_cf_KV` table
+- Safe to run multiple times (idempotent)
+
+**When to use:**
+
+- After creating new migration files
+- Before deploying code that requires new schema changes
+- When setting up database on a new environment
+
+**Migration Workflow:**
+
+1. Create new migration file in `database/migrations/` (e.g., `015_new_feature.sql`)
+2. Test migration locally (optional):
+   ```bash
+   npx wrangler d1 migrations apply cena-history
+   ```
+3. Apply to production:
+   ```bash
+   npx wrangler d1 migrations apply cena-history --remote
+   ```
+4. Deploy code:
+   ```bash
+   npm run deploy:all
+   ```
+
+**List Applied Migrations:**
+
+```bash
+npx wrangler d1 migrations list DATABASE_NAME --remote
+```
+
+**Example:**
+
+```bash
+npx wrangler d1 migrations list cena-history --remote
+```
+
+Shows which migrations have been applied.
 
 ---
 
@@ -352,6 +455,7 @@ npx wrangler d1 execute cena-history --remote --command="SELECT * FROM video_his
 
 - Runs a single SQL command
 - Useful for quick queries and debugging
+- Does NOT run migrations (use `migrations apply` for that)
 
 ---
 
@@ -520,7 +624,7 @@ npx wrangler deploy
 - Deploys the built Worker (from `.open-next/worker.js`)
 - Updates the live site
 
-**Note:** Typically use `npm run deploy` instead, which builds first.
+**Note:** Typically use `npm run deploy:api`, `npm run deploy:processor`, or `npm run deploy:all` instead, which build first.
 
 ---
 
@@ -634,31 +738,57 @@ npx wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts
 
 ### Standard Deployment
 
-1. **Test Locally**
+1. **Run Database Migrations (if needed)**
+
+   If you've created new migration files, apply them first:
+
+   ```bash
+   npx wrangler d1 migrations apply cena-history --remote
+   ```
+
+2. **Test Locally**
 
    ```bash
    npm run preview
    ```
 
-2. **Verify Everything Works**
+3. **Verify Everything Works**
 
    - Test all features
    - Check console for errors
 
-3. **Deploy to Production**
+4. **Deploy to Production**
+
+   **Option A: Deploy both workers (recommended)**
 
    ```bash
-   npm run deploy
+   npm run deploy:all
    ```
 
-4. **Verify Deployment**
+   **Option B: Deploy individually**
+
+   ```bash
+   # Deploy main API worker
+   npm run deploy:api
+
+   # Deploy video processor worker
+   npm run deploy:processor
+   ```
+
+5. **Verify Deployment**
 
    - Visit `https://cena.abcurado.workers.dev`
    - Test production site
+   - Check that video generation works
 
-5. **Monitor Logs** (optional)
+6. **Monitor Logs** (optional)
+
    ```bash
+   # Main API worker logs
    npx wrangler tail
+
+   # Video processor worker logs
+   npm run tail:processor
    ```
 
 ---
@@ -869,7 +999,10 @@ Then trigger the action in your app.
 | Start dev server     | `npm run dev`                                         |
 | Build for production | `npm run build`                                       |
 | Preview locally      | `npm run preview`                                     |
-| Deploy to production | `npm run deploy`                                      |
+| Deploy API worker    | `npm run deploy:api`                                  |
+| Deploy processor     | `npm run deploy:processor`                            |
+| Deploy both workers  | `npm run deploy:all`                                  |
+| Apply migrations     | `npx wrangler d1 migrations apply DB --remote`        |
 | View live logs       | `npx wrangler tail`                                   |
 | Add secret           | `npx wrangler secret put NAME`                        |
 | List secrets         | `npx wrangler secret list`                            |
@@ -885,12 +1018,20 @@ Then trigger the action in your app.
 
 ## Tips & Best Practices
 
-### 1. Always Preview Before Deploy
+### 1. Always Run Migrations Before Deploy
+
+If you've added new migration files, apply them first:
+
+```bash
+npx wrangler d1 migrations apply cena-history --remote
+```
+
+Then deploy:
 
 ```bash
 npm run preview
 # Test everything
-npm run deploy
+npm run deploy:all
 ```
 
 ### 2. Use Secrets for Sensitive Data
@@ -917,14 +1058,19 @@ npm update
 npm audit fix
 ```
 
-### 5. Version Control
+### 5. Version Control & Deployment Checklist
 
 Always commit before deploying:
 
 ```bash
 git add .
 git commit -m "Description of changes"
-npm run deploy
+
+# If you have new migrations:
+npx wrangler d1 migrations apply cena-history --remote
+
+# Then deploy:
+npm run deploy:all
 ```
 
 ---

@@ -99,6 +99,7 @@ export interface ModelConfig {
   duration: number;
   resolutionOptions: string[];
   durationOptions: number[];
+  fps?: number; // Frames per second (optional, automatically set by provider if not specified)
   preferred?: boolean; // Mark as preferred model for easier discovery
 }
 
@@ -180,7 +181,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
   // Wan models
   {
     id: "wan-2.5",
-    apiModel: "wan:2.5@0",
+    apiModel: "runware:201@1",
     name: "Wan 2.5",
     description: "Advanced text/image-to-video with native audio - 1080p, 5s",
     badge: "🎵",
@@ -223,13 +224,14 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     id: "seedance-1.0-lite",
     apiModel: "bytedance:1@1",
     name: "Seedance 1.0 Lite",
-    description: "Fast, efficient video creation - 1080p, 5s",
+    description: "Fast, efficient video creation - 720p/1080p, 3-12s",
     badge: "🌱",
     price: 0.143,
-    resolution: "1080p",
+    resolution: "720p",
     duration: 5,
-    resolutionOptions: ["1080p"],
-    durationOptions: [3, 6, 12],
+    resolutionOptions: ["720p", "1080p"],
+    durationOptions: [3, 5, 6, 12],
+    fps: 24,
   },
   {
     id: "seedance-1.0-pro",
@@ -239,7 +241,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     badge: "🌿",
     price: 0.484,
     resolution: "1080p",
-    duration: 5,
+    duration: 6,
     resolutionOptions: ["1080p"],
     durationOptions: [3, 6, 12],
     preferred: true,
@@ -249,13 +251,14 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     apiModel: "bytedance:2@2",
     name: "Seedance 1.0 Pro Fast",
     description:
-      "Accelerated Pro version with high visual quality - 1080p, 10s",
+      "Accelerated Pro version with high visual quality - 720p/1080p, 5-10s",
     badge: "⚡",
     price: 0.3177,
-    resolution: "1080p",
-    duration: 10,
-    resolutionOptions: ["1080p"],
-    durationOptions: [10],
+    resolution: "720p",
+    duration: 5,
+    resolutionOptions: ["720p", "1080p"],
+    durationOptions: [5, 10],
+    fps: 24,
     preferred: true,
   },
   // Google Veo models
@@ -344,6 +347,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     duration: 8,
     resolutionOptions: ["720p"],
     durationOptions: [8],
+    // Vidu models don't support FPS parameter
   },
   // Lightricks LTX models
   {
@@ -351,7 +355,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     apiModel: "lightricks:2@1",
     name: "LTX-2 Fast",
     description:
-      "Fast video generation with high visual fidelity - 1080p/1440p/4K, 6-10s",
+      "Fast video generation with high visual fidelity - 1080p/1440p/4K, 6-20s",
     badge: "⚡",
     price: 0.24,
     resolution: "1920x1080",
@@ -361,7 +365,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
       "2560x1440 (1440p)",
       "3840x2160 (4K)",
     ],
-    durationOptions: [6, 8, 10],
+    durationOptions: [6, 8, 10, 20],
   },
   {
     id: "ltx-2-pro",

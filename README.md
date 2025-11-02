@@ -85,11 +85,11 @@ A modern web application that generates videos using 17+ AI models via Runware's
    # Create D1 database for history
    npx wrangler d1 create cena-history
 
-   # Run database schema (creates tables)
+   # Run initial database schema (creates tables - first time only)
    npx wrangler d1 execute cena-history --remote --file=database/schema.sql
 
-   # Run migrations (if upgrading from older version)
-   npx wrangler d1 execute cena-history --remote --file=database/migrations/001_add_model_column.sql
+   # Apply all migrations (uses migrations_dir from wrangler.jsonc)
+   npx wrangler d1 migrations apply cena-history --remote
    ```
 
 4. Set up Clerk authentication:
@@ -132,18 +132,27 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 Deploy to Cloudflare Workers:
 
 ```bash
-# Set production secrets (Clerk - required)
+# 1. Apply database migrations (if you have new migration files)
+npx wrangler d1 migrations apply cena-history --remote
+
+# 2. Set production secrets (if not already set)
 npx wrangler secret put CLERK_SECRET_KEY
 npx wrangler secret put NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
-
-# Set Runware API key (required - provides access to all models)
 npx wrangler secret put RUNWARE_API_KEY
 
-# Deploy
-npm run deploy
+# 3. Deploy both workers (API + Video Processor)
+npm run deploy:all
 ```
 
 Your app will be live at `https://your-worker.workers.dev` 🚀
+
+**Deployment Options:**
+
+- `npm run deploy:all` - Deploy both API and processor workers (recommended)
+- `npm run deploy:api` - Deploy only the main API worker
+- `npm run deploy:processor` - Deploy only the video processor worker
+
+**📖 For detailed deployment and migration commands, see [COMMANDS.md](./COMMANDS.md)**
 
 ## Project Structure
 
@@ -229,14 +238,16 @@ Cloudflare resources are accessed via bindings (configured in `wrangler.jsonc`):
 
 ## Available Scripts
 
-| Script               | Description                      |
-| -------------------- | -------------------------------- |
-| `npm run dev`        | Start development server         |
-| `npm run build`      | Build for production             |
-| `npm run preview`    | Preview production build locally |
-| `npm run deploy`     | Deploy to Cloudflare Workers     |
-| `npm run lint`       | Run ESLint                       |
-| `npm run cf-typegen` | Generate Cloudflare types        |
+| Script                  | Description                              |
+| ----------------------- | ---------------------------------------- |
+| `npm run dev`           | Start development server                 |
+| `npm run build`          | Build for production                     |
+| `npm run preview`        | Preview production build locally         |
+| `npm run deploy:api`     | Deploy main API worker                   |
+| `npm run deploy:processor` | Deploy video processor worker          |
+| `npm run deploy:all`    | Deploy both workers (recommended)        |
+| `npm run lint`          | Run ESLint                               |
+| `npm run cf-typegen`    | Generate Cloudflare types                |
 
 **📖 For detailed explanations, see [COMMANDS.md](./COMMANDS.md)**
 

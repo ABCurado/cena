@@ -30,15 +30,15 @@ export default function RootLayout({
       <html lang="en">
         <body className={inter.className}>
           <header className="border-b bg-background">
-            <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-              <div className="flex items-center gap-6">
+            <div className="container mx-auto px-4 py-3 sm:py-4 flex items-center justify-between">
+              <div className="flex items-center gap-3 sm:gap-6">
                 <Link href="/" className="flex items-center gap-2">
                   <h1 className="text-xl font-bold">Cena</h1>
-                  <span className="text-sm text-muted-foreground">
+                  <span className="hidden sm:inline text-sm text-muted-foreground">
                     AI Video Generator
                   </span>
                 </Link>
-                <nav className="flex items-center gap-4">
+                <nav className="hidden sm:flex items-center gap-4">
                   <Link
                     href="/"
                     className="text-sm text-muted-foreground hover:text-foreground transition-colors"
@@ -53,23 +53,25 @@ export default function RootLayout({
                   </Link>
                 </nav>
               </div>
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2 sm:gap-4">
                 <SignedOut>
                   <div className="flex items-center gap-2">
                     <SignInButton mode="modal">
-                      <button className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                      <button className="text-xs sm:text-sm text-muted-foreground hover:text-foreground transition-colors">
                         Sign In
                       </button>
                     </SignInButton>
                     <SignUpButton mode="modal">
-                      <button className="px-4 py-2 text-sm font-medium text-primary-foreground bg-primary rounded-md hover:bg-primary/90 transition-colors">
+                      <button className="px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-primary-foreground bg-primary rounded-md hover:bg-primary/90 transition-colors">
                         Sign Up
                       </button>
                     </SignUpButton>
                   </div>
                 </SignedOut>
                 <SignedIn>
-                  <OrganizationSwitcher />
+                  <div className="hidden md:block">
+                    <OrganizationSwitcher />
+                  </div>
                   <UserButton />
                 </SignedIn>
               </div>

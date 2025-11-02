@@ -8,11 +8,14 @@
     "start": "next start",
     "lint": "next lint",
     "preview": "npx @opennextjs/cloudflare build && npx @opennextjs/cloudflare preview",
-    "deploy": "npx @opennextjs/cloudflare build && npx @opennextjs/cloudflare deploy",
+    "build:api": "npx @opennextjs/cloudflare build",
+    "deploy:api:only": "npx @opennextjs/cloudflare deploy",
+    "deploy:api": "pnpm run build:api && pnpm run deploy:api:only",
+    "deploy:processor": "npx wrangler deploy --config wrangler.consumer.jsonc",
+    "deploy:all": "pnpm run build:api && (pnpm run deploy:api:only & pnpm run deploy:processor & wait)",
     "cf-typegen": "npx wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
-    "dev:processor": "wrangler dev --config wrangler.consumer.jsonc --remote",
-    "deploy:processor": "wrangler deploy --config wrangler.consumer.jsonc",
-    "tail:processor": "wrangler tail --config wrangler.consumer.jsonc"
+    "dev:processor": "npx wrangler dev --config wrangler.consumer.jsonc --remote",
+    "tail:processor": "npx wrangler tail --config wrangler.consumer.jsonc"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.34.0",

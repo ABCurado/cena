@@ -254,6 +254,9 @@ export function SceneSelector({
         const data = (await res.json()) as { success: boolean; error?: string };
         if (!data.success)
           throw new Error(data.error || "Failed to reorder scenes");
+
+        // Refresh scenes from server to sync with database
+        onScenesChange();
       } catch (err) {
         toast({
           title: "Error",
@@ -267,7 +270,7 @@ export function SceneSelector({
     return () => {
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
     };
-  }, [orderedScenes, originalIds, scenes, toast, workspaceId]);
+  }, [orderedScenes, originalIds, scenes, toast, workspaceId, onScenesChange]);
 
   return (
     <div className="border-b mb-8">

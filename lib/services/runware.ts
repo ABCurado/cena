@@ -43,6 +43,9 @@ interface RunwareVideoRequest {
     lightricks?: {
       generateAudio?: boolean;
     };
+    bytedance?: {
+      cameraFixed?: boolean;
+    };
   };
 }
 
@@ -311,9 +314,9 @@ export async function generateRunwareVideo(
     const modelConfig = getModelConfig(model);
     const apiModel = modelConfig?.apiModel;
 
-    if (!apiModel) {
+    if (!apiModel || typeof apiModel !== "string" || apiModel.trim() === "") {
       throw new Error(
-        `Model configuration not found for: ${model}. Please check AVAILABLE_MODELS in types.ts`
+        `Model configuration not found or invalid for: ${model}. Please check AVAILABLE_MODELS in types.ts`
       );
     }
 
@@ -377,6 +380,23 @@ export async function generateRunwareVideo(
         }
       }
     }
+    // Wan 2.2 A14B model (runware:200@6) requires specific exact dimensions
+    else if (apiModel === "runware:200@6") {
+      // Wan 2.2 A14B supports specific dimensions as listed in the error message
+      if (resolution === "480p") {
+        // Use 16:9 landscape format for 480p
+        width = 848;
+        height = 480;
+      } else if (resolution === "720p") {
+        // Use 16:9 landscape format for 720p
+        width = 1280;
+        height = 720;
+      } else {
+        // Default to 720p if not specified
+        width = 1280;
+        height = 720;
+      }
+    }
     // ByteDance models (Seedance) use specific resolutions
     else if (apiModel?.startsWith("bytedance:")) {
       if (resolution === "1080p") {
@@ -410,6 +430,31 @@ export async function generateRunwareVideo(
       }
     }
 
+    // Determine FPS based on model requirements
+    // Some models (Vidu, PixVerse) don't support FPS parameter at all
+    // ByteDance (Seedance) models require FPS 24
+    // Lightricks (LTX) models require FPS 25
+    // Other models that support FPS typically use 24
+    const supportsFps =
+      !apiModel.startsWith("vidu:") && !apiModel.startsWith("pixverse:");
+    let fps: number | undefined;
+
+    if (supportsFps) {
+      // Use FPS from model config if specified, otherwise use provider defaults
+      if (modelConfig.fps !== undefined) {
+        fps = modelConfig.fps;
+      } else if (apiModel.startsWith("bytedance:")) {
+        // Seedance models require FPS 24
+        fps = 24;
+      } else if (apiModel.startsWith("lightricks:")) {
+        // LTX models require FPS 25
+        fps = 25;
+      } else {
+        // Default to 24 for other models that support FPS
+        fps = 24;
+      }
+    }
+
     // Build request body with optional parameters
     const requestBody: RunwareVideoRequest = {
       taskType: "videoInference",
@@ -419,12 +464,16 @@ export async function generateRunwareVideo(
       width: width,
       height: height,
       duration: duration,
-      fps: 25, // Standard FPS for video generation
       numberResults: 1,
-      outputQuality: 85, // Standard quality (matching Runware examples)
+      outputQuality: 99, // High quality output
       outputFormat: "mp4", // Explicit output format
       includeCost: true, // Include cost information in response
     };
+
+    // Only include FPS if the model supports it
+    if (fps !== undefined) {
+      requestBody.fps = fps;
+    }
 
     // Add frameImages if present
     if (frameImages && frameImages.length > 0) {
@@ -456,12 +505,25 @@ export async function generateRunwareVideo(
       };
     }
 
+    // Add provider settings for ByteDance (Seedance) models
+    if (apiModel.startsWith("bytedance:")) {
+      // Initialize providerSettings if not already set
+      if (!requestBody.providerSettings) {
+        requestBody.providerSettings = {};
+      }
+      // Merge ByteDance settings without overwriting existing provider settings
+      requestBody.providerSettings.bytedance = {
+        cameraFixed: false, // Default setting for ByteDance models
+      };
+    }
+
     console.log("Creating video inference task...");
     console.log("Model details:", {
       internalModelId: model,
       airIdentifier: apiModel,
       resolution: `${width}x${height}`,
       duration: duration,
+      fps: fps,
     });
     console.log("Request payload:", JSON.stringify([requestBody], null, 2));
 

@@ -147,23 +147,23 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800">
-      <div className="container mx-auto px-4 py-16">
+      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 lg:py-16">
         <div className="max-w-4xl mx-auto space-y-8">
           {/* Header */}
-          <div className="text-center space-y-4">
+          <div className="text-center space-y-3 sm:space-y-4">
             <div className="flex items-center justify-center gap-2">
-              <VideoIcon className="h-12 w-12 text-primary" />
-              <h1 className="text-5xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-slate-900 to-slate-600 dark:from-slate-100 dark:to-slate-400">
+              <VideoIcon className="h-8 w-8 sm:h-10 sm:w-10 lg:h-12 lg:w-12 text-primary" />
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-slate-900 to-slate-600 dark:from-slate-100 dark:to-slate-400">
                 Cena
               </h1>
             </div>
-            <p className="text-xl text-muted-foreground">
-              Generate stunning videos with AI and store them in Cloudflare R2
+            <p className="text-base sm:text-lg lg:text-xl text-muted-foreground">
+              Create videos from text prompts using AI
             </p>
             <SignedOut>
               <div className="mt-6 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
                 <p className="text-sm text-blue-700 dark:text-blue-300">
-                  Sign in to start generating videos and save your creations!
+                  Sign in to start creating videos
                 </p>
               </div>
             </SignedOut>
@@ -172,16 +172,16 @@ export default function Home() {
           {/* Main Card */}
           <Card className="shadow-xl">
             <CardHeader>
-              <CardTitle>Create Your Video</CardTitle>
+              <CardTitle>Generate Video</CardTitle>
               <CardDescription>
-                Describe what you want to see and let AI bring it to life
+                Enter a text prompt to generate your video
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               <SignedIn>
                 <div className="space-y-2">
                   <label htmlFor="model" className="text-sm font-medium">
-                    AI Model
+                    Model
                   </label>
                   <Select
                     value={selectedModel}
@@ -255,7 +255,7 @@ export default function Home() {
                   </Select>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <label htmlFor="resolution" className="text-sm font-medium">
                       Resolution
@@ -317,11 +317,11 @@ export default function Home() {
 
                 <div className="space-y-2">
                   <label htmlFor="prompt" className="text-sm font-medium">
-                    Video Prompt
+                    Prompt
                   </label>
                   <Textarea
                     id="prompt"
-                    placeholder="E.g., A serene sunset over a mountain landscape with birds flying..."
+                    placeholder="A cinematic cityscape at golden hour, with neon lights reflecting on wet streets..."
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
                     className="min-h-[120px] resize-none"
@@ -332,18 +332,18 @@ export default function Home() {
               <SignedOut>
                 <div className="space-y-2">
                   <label htmlFor="prompt" className="text-sm font-medium">
-                    Video Prompt
+                    Prompt
                   </label>
                   <Textarea
                     id="prompt"
-                    placeholder="Sign in to start generating videos..."
+                    placeholder="Sign in to create videos..."
                     className="min-h-[120px] resize-none"
                     disabled={true}
                   />
                 </div>
                 <div className="p-4 bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-200 dark:border-amber-800">
                   <p className="text-sm text-amber-700 dark:text-amber-300">
-                    Please sign in to access the video generation feature.
+                    Sign in to start creating videos
                   </p>
                 </div>
               </SignedOut>
@@ -375,7 +375,7 @@ export default function Home() {
                   size="lg"
                 >
                   <VideoIcon className="mr-2 h-5 w-5" />
-                  Sign in to Generate Video
+                  Sign in to Create
                 </Button>
               </SignedOut>
             </CardContent>

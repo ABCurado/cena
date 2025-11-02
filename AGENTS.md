@@ -216,13 +216,58 @@ R2 and D1 are accessed via Cloudflare bindings configured in `wrangler.jsonc`:
 
 ## Cloudflare Workers Deployment
 
+### Architecture
+
+The project uses a **two-worker architecture**:
+
+1. **Main API Worker** (`wrangler.jsonc`):
+
+   - Handles Next.js application (API routes, UI)
+   - Serves user-facing pages and API endpoints
+   - Produces video generation tasks to queue
+
+2. **Video Processor Worker** (`wrangler.consumer.jsonc`):
+   - Consumes video generation tasks from queue
+   - Processes video generation asynchronously
+   - Handles polling Runware API and uploading to R2
+
 ### Build Process
 
 ```bash
-npm run pages:build   # Build with @cloudflare/next-on-pages
-npm run preview       # Test locally
-npm run deploy        # Deploy to Cloudflare
+npm run build:api     # Build Next.js app with OpenNext
+npm run preview       # Test locally with Cloudflare bindings
+npm run deploy:api    # Deploy main API worker only
+npm run deploy:processor  # Deploy video processor worker only
+npm run deploy:all   # Deploy both workers (recommended)
 ```
+
+### Database Migrations
+
+**Important:** Always apply database migrations before deploying code that uses new schema changes.
+
+**Apply migrations:**
+
+```bash
+# Apply all pending migrations to production
+npx wrangler d1 migrations apply cena-history --remote
+
+# Check which migrations have been applied
+npx wrangler d1 migrations list cena-history --remote
+```
+
+**Migration workflow:**
+
+1. Create migration file in `database/migrations/` (e.g., `015_new_feature.sql`)
+2. Apply migration to production:
+   ```bash
+   npx wrangler d1 migrations apply cena-history --remote
+   ```
+3. Deploy code:
+   ```bash
+   npm run deploy:all
+   ```
+
+**Migration files** are automatically tracked by Wrangler via the `migrations_dir` setting in `wrangler.jsonc`. Wrangler ensures each migration runs only once.
 
 ### Edge Runtime Considerations
 
