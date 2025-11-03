@@ -164,6 +164,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     duration: 8,
     resolutionOptions: ["1280x720 (16:9)"],
     durationOptions: [4, 8, 12],
+    fps: 30,
     preferred: true,
   },
   {
@@ -177,6 +178,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     duration: 8,
     resolutionOptions: ["1792x1024 (7:4)", "1280x720 (16:9)"],
     durationOptions: [4, 8, 12],
+    fps: 30,
   },
   // Wan models
   {
