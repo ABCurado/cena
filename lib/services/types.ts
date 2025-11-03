@@ -258,7 +258,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     price: 0.3177,
     resolution: "720p",
     duration: 5,
-    resolutionOptions: ["720p", "1080p"],
+    resolutionOptions: ["720p", "1080p", "1248x704"],
     durationOptions: [5, 10],
     fps: 24,
     preferred: true,

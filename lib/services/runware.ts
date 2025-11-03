@@ -398,8 +398,15 @@ export async function generateRunwareVideo(
       }
     }
     // ByteDance models (Seedance) use specific resolutions
+    // Support both standard formats (720p, 1080p) and explicit WxH format
     else if (apiModel?.startsWith("bytedance:")) {
-      if (resolution === "1080p") {
+      // Try to parse as explicit WxH format first
+      const explicitMatch = resolution?.match(/^(\d+)x(\d+)/);
+      if (explicitMatch) {
+        width = parseInt(explicitMatch[1], 10);
+        height = parseInt(explicitMatch[2], 10);
+        console.log(`Parsed ByteDance explicit resolution: ${width}x${height}`);
+      } else if (resolution === "1080p") {
         width = 1920;
         height = 1088;
       } else if (resolution === "720p") {
@@ -465,7 +472,7 @@ export async function generateRunwareVideo(
       height: height,
       duration: duration,
       numberResults: 1,
-      outputQuality: 99, // High quality output
+      outputQuality: 85, // Balanced quality output (matches Runware recommendations)
       outputFormat: "mp4", // Explicit output format
       includeCost: true, // Include cost information in response
     };
