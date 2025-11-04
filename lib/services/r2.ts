@@ -31,7 +31,9 @@ export interface R2UploadResult {
  */
 export function getPublicUrl(key: string): string {
   // For development, you can enable the r2.dev subdomain in R2 settings
-  // Then return: `https://pub-XXXXX.r2.dev/${key}`
+  // (Cloudflare Dashboard > R2 > cena-videos > Settings > Public Access)
+  // Then return: `https://pub-{YOUR_BUCKET_ID}.r2.dev/${key}`
+  // Note: The bucket ID can be found in your R2 bucket URL
 
   // For now, use the API proxy
   return `/api/video/${encodeURIComponent(key)}`;
