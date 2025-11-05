@@ -524,7 +524,7 @@ export default function WorkspaceDetailPage() {
                         {AVAILABLE_MODELS.filter((m) => m.preferred).map(
                           (model) => (
                             <SelectItem key={model.id} value={model.id}>
-                              {model.badge} {model.name} - ${model.price}
+                              {model.badge} {model.name}
                             </SelectItem>
                           )
                         )}
@@ -535,7 +535,7 @@ export default function WorkspaceDetailPage() {
                         {AVAILABLE_MODELS.filter((m) => !m.preferred).map(
                           (model) => (
                             <SelectItem key={model.id} value={model.id}>
-                              {model.badge} {model.name} - ${model.price}
+                              {model.badge} {model.name}
                             </SelectItem>
                           )
                         )}

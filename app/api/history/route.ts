@@ -16,8 +16,29 @@ export async function GET(request: NextRequest) {
 
     // Get pagination parameters from URL
     const { searchParams } = new URL(request.url);
+    const countOnly = searchParams.get("count") === "true";
     const limit = parseInt(searchParams.get("limit") || "30");
     const offset = parseInt(searchParams.get("offset") || "0");
+
+    // If count-only request, return total count of non-deleted videos
+    if (countOnly) {
+      const countResult = await db
+        .prepare(
+          `SELECT COUNT(DISTINCT vh.id) as total
+           FROM video_history vh
+           WHERE vh.model != 'uploaded'
+             AND NOT EXISTS (
+               SELECT 1 FROM video_tag_votes vtv
+               WHERE vtv.video_id = vh.id AND vtv.tag = 'trash'
+             )`
+        )
+        .first<{ total: number }>();
+
+      return NextResponse.json({
+        success: true,
+        count: countResult?.total || 0,
+      });
+    }
 
     // Fetch history from D1 (newest first) with tag vote data
     // Exclude uploaded videos (model='uploaded') - they are private to workspaces

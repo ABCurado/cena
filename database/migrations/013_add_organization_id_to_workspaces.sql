@@ -8,3 +8,9 @@ ALTER TABLE workspaces ADD COLUMN organization_id TEXT;
 -- Create index for organization lookups
 CREATE INDEX IF NOT EXISTS idx_workspaces_organization ON workspaces(organization_id);
 
+
+
+
+
+
+

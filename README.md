@@ -1,5 +1,10 @@
 # Cena - AI Video Generator
 
+[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+[![Next.js](https://img.shields.io/badge/Next.js-15-black)](https://nextjs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)](https://www.typescriptlang.org/)
+[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-orange)](https://workers.cloudflare.com/)
+
 A modern web application that generates videos using 17+ AI models via Runware's unified API and automatically stores them in Cloudflare R2. Built with Next.js 15, TypeScript, and Tailwind CSS, deployed on Cloudflare Workers.
 
 ## Features
@@ -63,7 +68,7 @@ A modern web application that generates videos using 17+ AI models via Runware's
 1. Clone the repository:
 
    ```bash
-   git clone <repository-url>
+   git clone https://github.com/YOUR_USERNAME/cena.git
    cd cena
    ```
 
@@ -73,7 +78,19 @@ A modern web application that generates videos using 17+ AI models via Runware's
    npm install
    ```
 
-3. Set up Cloudflare resources:
+3. Configure Cloudflare Workers:
+
+   ```bash
+   # Copy example configuration files
+   cp wrangler.example.jsonc wrangler.jsonc
+   cp wrangler.consumer.example.jsonc wrangler.consumer.jsonc
+
+   # Edit both files and replace:
+   # - YOUR_CLOUDFLARE_ACCOUNT_ID with your account ID from https://dash.cloudflare.com/
+   # - YOUR_D1_DATABASE_ID with your database ID (from step below)
+   ```
+
+4. Set up Cloudflare resources:
 
    ```bash
    # Login to Cloudflare
@@ -84,6 +101,7 @@ A modern web application that generates videos using 17+ AI models via Runware's
 
    # Create D1 database for history
    npx wrangler d1 create cena-history
+   # Copy the database_id from the output and update your wrangler.jsonc files
 
    # Run initial database schema (creates tables - first time only)
    npx wrangler d1 execute cena-history --remote --file=database/schema.sql
@@ -92,12 +110,21 @@ A modern web application that generates videos using 17+ AI models via Runware's
    npx wrangler d1 migrations apply cena-history --remote
    ```
 
-4. Set up Clerk authentication:
+5. Set up Clerk authentication:
 
    - Create a new application at [clerk.com/dashboard](https://clerk.com/dashboard)
    - Get your publishable key and secret key
 
-5. Create a `.env.local` file for local development:
+6. Create environment variables for local development:
+
+   ```bash
+   # Copy example environment file
+   cp .env.example .env.local
+
+   # Edit .env.local and add your actual API keys
+   ```
+
+   Your `.env.local` should look like this:
 
    ```env
    # Clerk Authentication
@@ -108,7 +135,7 @@ A modern web application that generates videos using 17+ AI models via Runware's
    RUNWARE_API_KEY=your_runware_api_key
    ```
 
-6. Generate TypeScript types for Cloudflare bindings:
+7. Generate TypeScript types for Cloudflare bindings:
    ```bash
    npm run cf-typegen
    ```
@@ -253,11 +280,45 @@ Cloudflare resources are accessed via bindings (configured in `wrangler.jsonc`):
 
 ## Contributing
 
-Contributions are welcome! Please read [AGENTS.md](./AGENTS.md) for development guidelines.
+We welcome contributions from the community! Before contributing, please:
+
+1. Read our [Code of Conduct](./CODE_OF_CONDUCT.md)
+2. Review the [Contributing Guidelines](./CONTRIBUTING.md)
+3. Check the [Architecture Guide](./AGENTS.md) for development patterns
+
+### Quick Contribution Guide
+
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/amazing-feature`)
+3. Make your changes following our code style guidelines
+4. Test your changes locally
+5. Commit your changes (`git commit -m 'Add amazing feature'`)
+6. Push to your branch (`git push origin feature/amazing-feature`)
+7. Open a Pull Request
+
+## Community & Support
+
+- **Issues**: [GitHub Issues](https://github.com/YOUR_USERNAME/cena/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/YOUR_USERNAME/cena/discussions)
+- **Security**: See [SECURITY.md](./SECURITY.md) for reporting vulnerabilities
 
 ## License
 
-MIT
+This project is licensed under the **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License** (CC BY-NC-SA 4.0).
+
+**This means you can:**
+- ✅ Share and adapt the code for non-commercial purposes
+- ✅ Use it for personal projects and learning
+- ✅ Modify and build upon it
+
+**Under these conditions:**
+- 📝 You must give appropriate credit
+- 🚫 You cannot use it for commercial purposes
+- 🔄 You must distribute your contributions under the same license
+
+For the full license text, see the [LICENSE](./LICENSE) file or visit [https://creativecommons.org/licenses/by-nc-sa/4.0/](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+**Commercial Use**: If you're interested in using Cena for commercial purposes, please open an issue to discuss licensing options.
 
 ## Links
 

@@ -426,6 +426,30 @@ export function getModelInfo(modelId: VideoModel): ModelInfo | undefined {
 }
 
 /**
+ * Get default resolution from model config that matches resolutionOptions format
+ * 
+ * This handles cases where the model's resolution field (e.g., "1080p") doesn't
+ * exactly match the resolutionOptions array format (e.g., "1080p (16:9)").
+ * 
+ * @param config Model configuration
+ * @returns Resolution string that matches one of the resolutionOptions, or the original resolution if no match found
+ */
+export function getDefaultResolution(config: ModelConfig): string {
+  // First, try exact match
+  if (config.resolutionOptions.includes(config.resolution)) {
+    return config.resolution;
+  }
+  
+  // Otherwise, find the first option that starts with the resolution value
+  // This handles cases like "1080p" -> "1080p (16:9)"
+  const matchingOption = config.resolutionOptions.find((option) =>
+    option.startsWith(config.resolution)
+  );
+  
+  return matchingOption || config.resolution;
+}
+
+/**
  * Scene (narrative chapter within workspace) interface
  */
 export interface Scene {

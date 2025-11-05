@@ -43,9 +43,6 @@ CREATE TABLE IF NOT EXISTS workspace_images (
 CREATE INDEX IF NOT EXISTS idx_workspace_images_workspace ON workspace_images(workspace_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_workspace_images_r2_key ON workspace_images(r2_key);
 
--- Add workspace_id to video_history table (nullable for backward compatibility)
-ALTER TABLE video_history ADD COLUMN workspace_id INTEGER REFERENCES workspaces(id) ON DELETE SET NULL;
-
-CREATE INDEX IF NOT EXISTS idx_video_history_workspace ON video_history(workspace_id);
-
+-- Note: workspace_id column and idx_video_history_workspace index are already
+-- defined in 000_schema.sql, so we don't add them here to avoid duplicate column errors.
 

@@ -27,6 +27,7 @@ import {
   AVAILABLE_MODELS,
   VideoModel,
   getModelConfig,
+  getDefaultResolution,
 } from "@/lib/services/types";
 import { SignedIn, SignedOut } from "@clerk/nextjs";
 import { Loader2, VideoIcon } from "lucide-react";
@@ -82,6 +83,15 @@ export default function Home() {
       );
     }
   }, [completedIds, failedIds]);
+
+  // Initialize duration and resolution from default model config on mount
+  useEffect(() => {
+    const config = getModelConfig(selectedModel);
+    if (config) {
+      setSelectedDuration(config.duration);
+      setSelectedResolution(getDefaultResolution(config));
+    }
+  }, []); // Run only on mount
 
   const handleGenerate = async () => {
     if (!prompt.trim()) {
@@ -190,8 +200,8 @@ export default function Home() {
                       setSelectedModel(newModel);
                       const config = getModelConfig(newModel);
                       if (config) {
-                        setSelectedResolution(config.resolution);
                         setSelectedDuration(config.duration);
+                        setSelectedResolution(getDefaultResolution(config));
                       }
                     }}
                     disabled={isSubmitting}
@@ -205,21 +215,16 @@ export default function Home() {
                         {AVAILABLE_MODELS.filter((m) => m.preferred).map(
                           (model) => (
                             <SelectItem key={model.id} value={model.id}>
-                              <div className="flex items-center justify-between gap-3 w-full">
-                                <div className="flex items-center gap-2">
-                                  <span>{model.badge}</span>
-                                  <div>
-                                    <span className="font-medium">
-                                      {model.name}
-                                    </span>
-                                    <span className="text-xs text-muted-foreground ml-2">
-                                      {model.resolution} • {model.duration}s
-                                    </span>
-                                  </div>
+                              <div className="flex items-center gap-2">
+                                <span>{model.badge}</span>
+                                <div>
+                                  <span className="font-medium">
+                                    {model.name}
+                                  </span>
+                                  <span className="text-xs text-muted-foreground ml-2">
+                                    {model.resolution} • {model.duration}s
+                                  </span>
                                 </div>
-                                <span className="text-xs font-semibold text-green-600 dark:text-green-400">
-                                  ${model.price.toFixed(2)}
-                                </span>
                               </div>
                             </SelectItem>
                           )
@@ -231,21 +236,16 @@ export default function Home() {
                         {AVAILABLE_MODELS.filter((m) => !m.preferred).map(
                           (model) => (
                             <SelectItem key={model.id} value={model.id}>
-                              <div className="flex items-center justify-between gap-3 w-full">
-                                <div className="flex items-center gap-2">
-                                  <span>{model.badge}</span>
-                                  <div>
-                                    <span className="font-medium">
-                                      {model.name}
-                                    </span>
-                                    <span className="text-xs text-muted-foreground ml-2">
-                                      {model.resolution} • {model.duration}s
-                                    </span>
-                                  </div>
+                              <div className="flex items-center gap-2">
+                                <span>{model.badge}</span>
+                                <div>
+                                  <span className="font-medium">
+                                    {model.name}
+                                  </span>
+                                  <span className="text-xs text-muted-foreground ml-2">
+                                    {model.resolution} • {model.duration}s
+                                  </span>
                                 </div>
-                                <span className="text-xs font-semibold text-green-600 dark:text-green-400">
-                                  ${model.price.toFixed(2)}
-                                </span>
                               </div>
                             </SelectItem>
                           )

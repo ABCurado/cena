@@ -21,6 +21,7 @@ This document provides context and guidelines for Large Language Models (LLMs) w
 - **UI Components**: shadcn/ui (pre-built, customizable components)
 - **Backend**: Next.js API Routes
 - **APIs**: Runware (unified video generation API), Cloudflare R2 (storage)
+- **LLM**: Vercel AI SDK with Anthropic provider (for LLM features like prompt generation)
 - **Database**: Cloudflare D1 (SQLite-compatible serverless database)
 - **Deployment**: Cloudflare Workers (via @cloudflare/next-on-pages)
 
@@ -152,6 +153,7 @@ export async function POST(request: NextRequest) {
 ### Required Variables
 
 - `RUNWARE_API_KEY` - Runware API authentication (provides access to all 17+ models)
+- `ANTHROPIC_API_KEY` - Anthropic API key for LLM features (e.g., "I'm feeling lucky" prompt generation)
 
 ### Available Models via Runware
 
@@ -397,6 +399,51 @@ If you encounter model-related errors:
 1. Modify `lib/services/r2.ts`
 2. Update bucket configuration, CORS, or metadata
 3. Update `UploadOptions` interface if needed
+
+### Adding LLM Features
+
+For LLM-powered features like "I'm feeling lucky" (generating random video prompts), use the **Vercel AI SDK** with **Anthropic** as the provider:
+
+1. **Package**: Use `ai` (Vercel AI SDK) and `@ai-sdk/anthropic` (Anthropic provider)
+2. **Service Layer**: Create LLM service functions in `lib/services/` (e.g., `lib/services/llm.ts`)
+3. **API Routes**: Create API routes in `app/api/` that use the LLM service
+4. **Streaming**: Use AI SDK's streaming capabilities for real-time responses
+5. **Environment**: Require `ANTHROPIC_API_KEY` environment variable
+
+**Preferred Model**: `claude-haiku-4-5-20251001` should be used as the preferred model for all LLM features.
+
+**Example Structure:**
+
+```typescript
+// lib/services/llm.ts
+import { anthropic } from "@ai-sdk/anthropic";
+import { generateText } from "ai";
+
+export async function generatePrompt(suggestion?: string) {
+  const { text } = await generateText({
+    model: anthropic("claude-haiku-4-5-20251001"),
+    prompt: `Generate a creative video prompt${
+      suggestion ? ` based on: ${suggestion}` : ""
+    }`,
+  });
+  return text;
+}
+```
+
+**API Route Example:**
+
+```typescript
+// app/api/generate-prompt/route.ts
+import { generatePrompt } from "@/lib/services/llm";
+
+export async function POST(request: NextRequest) {
+  const { suggestion } = await request.json();
+  const prompt = await generatePrompt(suggestion);
+  return NextResponse.json({ prompt });
+}
+```
+
+Always follow the service layer pattern - keep LLM logic in services, not directly in API routes.
 
 ## Best Practices for LLMs
 

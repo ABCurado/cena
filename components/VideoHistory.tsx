@@ -36,6 +36,7 @@ export function VideoHistory() {
   const [hasMore, setHasMore] = useState(true);
   const [offset, setOffset] = useState(0);
   const [deletingVideoId, setDeletingVideoId] = useState<number | null>(null);
+  const [totalCount, setTotalCount] = useState<number | null>(null);
   const observerTarget = useRef<HTMLDivElement>(null);
 
   // Check if user is admin
@@ -46,7 +47,9 @@ export function VideoHistory() {
 
     setLoading(true);
     try {
-      const response = await fetch(`/api/history?limit=30&offset=${offset}`);
+      // First load: 10 videos, subsequent loads: 30 videos
+      const limit = offset === 0 ? 10 : 30;
+      const response = await fetch(`/api/history?limit=${limit}&offset=${offset}`);
       const data = (await response.json()) as {
         success: boolean;
         data: HistoryItem[];
@@ -63,7 +66,7 @@ export function VideoHistory() {
           );
         });
         setHasMore(data.pagination.hasMore);
-        setOffset((prev) => prev + 30);
+        setOffset((prev) => prev + (offset === 0 ? 10 : 30));
       }
     } catch (error) {
       console.error("Error loading history:", error);
@@ -94,6 +97,25 @@ export function VideoHistory() {
       }
     };
   }, [hasMore, loading, loadMore]);
+
+  // Fetch total count on mount
+  useEffect(() => {
+    const fetchTotalCount = async () => {
+      try {
+        const response = await fetch("/api/history?count=true");
+        const data = (await response.json()) as {
+          success: boolean;
+          count?: number;
+        };
+        if (data.success && typeof data.count === "number") {
+          setTotalCount(data.count);
+        }
+      } catch (error) {
+        console.error("Error fetching total count:", error);
+      }
+    };
+    fetchTotalCount();
+  }, []);
 
   // Load initial data
   useEffect(() => {
@@ -162,10 +184,26 @@ export function VideoHistory() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">Recent Generations</h2>
-        <p className="text-sm text-muted-foreground">
-          {items.length} video{items.length !== 1 ? "s" : ""}
-        </p>
+        <div>
+          <h2 className="text-2xl font-bold">
+            Recent Generations
+            {totalCount !== null && (
+              <span className="text-lg font-normal text-muted-foreground ml-2">
+                ({totalCount.toLocaleString()} videos)
+              </span>
+            )}
+          </h2>
+          {totalCount !== null && items.length > 0 && (
+            <p className="text-sm text-muted-foreground mt-1">
+              Showing {items.length} of {totalCount.toLocaleString()} videos
+            </p>
+          )}
+        </div>
+        {totalCount === null && (
+          <p className="text-sm text-muted-foreground">
+            {items.length} video{items.length !== 1 ? "s" : ""}
+          </p>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

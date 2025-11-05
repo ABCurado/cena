@@ -40,6 +40,8 @@ next-env.d.ts
 .wrangler
 .dev.vars
 .open-next
+wrangler.jsonc
+wrangler.consumer.jsonc
 
 # credentials
 credentials.json

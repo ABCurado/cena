@@ -15,13 +15,15 @@ CREATE TABLE IF NOT EXISTS scenes (
 
 CREATE INDEX IF NOT EXISTS idx_scenes_workspace ON scenes(workspace_id, order_index);
 
--- Add scene_id to video_history (nullable initially for migration, then populated)
-ALTER TABLE video_history ADD COLUMN scene_id INTEGER REFERENCES scenes(id) ON DELETE CASCADE;
+-- Note: scene_id column and idx_video_history_scene index are already
+-- defined in 000_schema.sql for video_history table, so we don't add them here
+-- to avoid duplicate column errors.
 
 -- Add scene_id to video_tasks (nullable initially for backward compatibility)
 -- Note: New tasks will always have scene_id, but existing tasks may not
 ALTER TABLE video_tasks ADD COLUMN scene_id INTEGER REFERENCES scenes(id) ON DELETE CASCADE;
 
+-- Create index for video_history (already exists in base schema, but idempotent)
 CREATE INDEX IF NOT EXISTS idx_video_history_scene ON video_history(scene_id);
 CREATE INDEX IF NOT EXISTS idx_video_tasks_scene ON video_tasks(scene_id);
 

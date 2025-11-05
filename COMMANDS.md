@@ -21,23 +21,64 @@ These are the main commands defined in `package.json`:
 
 ### Development
 
+#### Local Workers Development (Recommended)
+
 ```bash
 npm run dev
 ```
 
 **What it does:**
 
-- Starts Next.js development server on `http://localhost:3000`
-- Enables hot module reloading
-- Good for local development and testing
+- Runs **both** API and video processor workers locally via Wrangler
+- Simulates Cloudflare Queues, D1, R2, and other bindings locally
+- Uses Miniflare to emulate the Workers runtime
+- Persists local state to `.wrangler/state` directory
 
 **When to use:**
 
-- During active development
-- Testing UI changes
-- Debugging frontend issues
+- **Default for all development** - this is your main development command
+- Testing video generation queue flow end-to-end
+- Debugging queue consumer logic
+- Testing with simulated Cloudflare bindings locally
 
-**Note:** This runs locally and doesn't have access to Cloudflare bindings (like R2). For full testing, use `npm run preview`.
+**Requirements:**
+
+- Wrangler v3.1.0 or later
+- Must build the API worker first: `npm run build:api`
+
+**How it works:**
+
+- Starts both workers simultaneously
+- When API produces queue messages, the consumer automatically processes them
+- All resources (Queue, D1, R2) are simulated locally via Miniflare
+
+**Important Notes:**
+
+- Local state is isolated and won't affect production
+- Consumer concurrency is not supported locally
+- Queues do NOT support `--remote` mode (known limitation)
+
+---
+
+#### Next.js Dev Server Only (Alternative)
+
+```bash
+npm run dev:nextjs
+```
+
+**What it does:**
+
+- Starts Next.js development server on `http://localhost:3000`
+- Enables hot module reloading
+- Good for UI-only development
+
+**When to use:**
+
+- Quick UI prototyping without backend
+- Testing pure frontend changes
+- When you don't need Cloudflare bindings
+
+**Note:** This doesn't have access to Cloudflare bindings (R2, Queues, D1). Use `npm run dev` for full stack development.
 
 ---
 
@@ -210,7 +251,7 @@ npm run cf-typegen
 
 **When to use:**
 
-- After adding new bindings to `wrangler.jsonc`
+- After adding new bindings to `wrangler.jsonc` (create from `wrangler.example.jsonc` if it doesn't exist)
 - To get TypeScript autocomplete for env variables
 - When setting up the project initially
 
@@ -339,9 +380,15 @@ npx wrangler d1 create cena-history
 **What it does:**
 
 - Creates a new D1 SQLite database
-- Returns a database ID to add to `wrangler.jsonc`
+- Returns a database ID to add to `wrangler.jsonc` and `wrangler.consumer.jsonc`
 
-**After creation:** Add the binding to `wrangler.jsonc`:
+**Important:** If you don't have `wrangler.jsonc` yet, copy it from the example:
+```bash
+cp wrangler.example.jsonc wrangler.jsonc
+cp wrangler.consumer.example.jsonc wrangler.consumer.jsonc
+```
+
+**After creation:** Add the binding to both `wrangler.jsonc` and `wrangler.consumer.jsonc`:
 
 ```jsonc
 {
@@ -666,37 +713,81 @@ npx wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts
 1. **Clone and Install**
 
    ```bash
-   git clone <repo-url>
+   git clone https://github.com/YOUR_USERNAME/cena.git
    cd cena
    npm install
    ```
 
-2. **Login to Cloudflare**
+2. **Set Up Configuration Files**
+
+   **Copy example configuration files:**
+
+   ```bash
+   # Copy Wrangler configurations
+   cp wrangler.example.jsonc wrangler.jsonc
+   cp wrangler.consumer.example.jsonc wrangler.consumer.jsonc
+
+   # Copy environment variables template
+   cp .env.example .env.local
+   ```
+
+   **Edit the configuration files:**
+
+   Open `wrangler.jsonc` and `wrangler.consumer.jsonc` and replace:
+   - `YOUR_CLOUDFLARE_ACCOUNT_ID` with your actual account ID (find it at https://dash.cloudflare.com/)
+   - `YOUR_D1_DATABASE_ID` with your database ID (you'll get this in step 5)
+
+   Open `.env.local` and add your actual API keys:
+   - `RUNWARE_API_KEY` - Get from https://runware.ai
+   - `CLERK_SECRET_KEY` and `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` - Get from https://clerk.com/dashboard
+   - `ANTHROPIC_API_KEY` (optional) - Get from https://console.anthropic.com/
+
+3. **Login to Cloudflare**
 
    ```bash
    npx wrangler login
    ```
 
-3. **Create R2 Bucket** (if not exists)
+4. **Create R2 Bucket** (if not exists)
 
    ```bash
    npx wrangler r2 bucket create cena-videos
    ```
 
-4. **Set Secrets**
+5. **Create D1 Database**
 
    ```bash
-   npx wrangler secret put VEO3_API_KEY
-   npx wrangler secret put CLERK_SECRET_KEY
+   npx wrangler d1 create cena-history
    ```
 
-5. **Generate Types**
+   **Important:** Copy the `database_id` from the output and update both `wrangler.jsonc` and `wrangler.consumer.jsonc` files.
+
+6. **Initialize Database Schema**
+
+   ```bash
+   # Run initial schema
+   npx wrangler d1 execute cena-history --remote --file=database/schema.sql
+
+   # Apply migrations
+   npx wrangler d1 migrations apply cena-history --remote
+   ```
+
+7. **Set Production Secrets**
+
+   ```bash
+   npx wrangler secret put RUNWARE_API_KEY
+   npx wrangler secret put CLERK_SECRET_KEY
+   npx wrangler secret put NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+   npx wrangler secret put ANTHROPIC_API_KEY  # Optional
+   ```
+
+8. **Generate Types**
 
    ```bash
    npm run cf-typegen
    ```
 
-6. **Test Locally**
+9. **Test Locally**
    ```bash
    npm run dev
    ```
@@ -705,21 +796,23 @@ npx wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts
 
 ### Daily Development
 
-1. **Start Dev Server**
+1. **Build and Start Dev Server**
 
    ```bash
+   npm run build:api
    npm run dev
    ```
 
 2. **Make Changes**
 
-   - Edit files in `app/`, `lib/`, `components/`
-   - Changes auto-reload
+   - Edit files in `app/`, `lib/`, `components/`, `workers/`
+   - Changes auto-reload (may need to restart for worker changes)
 
 3. **Test Changes**
 
-   - Open `http://localhost:3000`
-   - Test in browser
+   - API worker runs on the port shown in console
+   - Test in browser or with API calls
+   - Check console for both API and processor logs
 
 4. **Lint Code**
 
@@ -727,9 +820,9 @@ npx wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts
    npm run lint
    ```
 
-5. **Preview with R2** (when testing integrations)
+5. **Alternative: UI-only development**
    ```bash
-   npm run preview
+   npm run dev:nextjs  # For quick UI changes without backend
    ```
 
 ---
@@ -914,6 +1007,39 @@ npx wrangler r2 object get cena-videos/videos/video1.mp4 --file=./backup/video1.
 
 ## Troubleshooting
 
+### Queues Not Working Locally
+
+**Problem:** "Queue not found" or consumer not processing messages locally.
+
+**Solution 1 - Build API first:**
+
+The dev command requires the API to be built first:
+
+```bash
+npm run build:api
+npm run dev
+```
+
+This runs both the API and consumer workers simultaneously, allowing local queue message flow.
+
+**Solution 2 - Clear local state:**
+
+If queues behave strangely, clear local Wrangler state:
+
+```bash
+rm -rf .wrangler/state
+npm run build:api
+npm run dev
+```
+
+**Known Limitations:**
+
+- Queues do NOT support `wrangler dev --remote` mode
+- Consumer concurrency is not supported locally
+- If you need production queue testing, deploy and use `npm run tail:processor` to view logs
+
+---
+
 ### "Not logged in"
 
 ```bash
@@ -965,7 +1091,7 @@ npm run cf-typegen
 
 ### R2 Not Working in Preview
 
-Make sure `wrangler.jsonc` has the R2 binding:
+Make sure `wrangler.jsonc` has the R2 binding (this should already be configured if you copied from `wrangler.example.jsonc`):
 
 ```json
 {
@@ -994,25 +1120,29 @@ Then trigger the action in your app.
 
 ## Quick Reference
 
-| Task                 | Command                                               |
-| -------------------- | ----------------------------------------------------- |
-| Start dev server     | `npm run dev`                                         |
-| Build for production | `npm run build`                                       |
-| Preview locally      | `npm run preview`                                     |
-| Deploy API worker    | `npm run deploy:api`                                  |
-| Deploy processor     | `npm run deploy:processor`                            |
-| Deploy both workers  | `npm run deploy:all`                                  |
-| Apply migrations     | `npx wrangler d1 migrations apply DB --remote`        |
-| View live logs       | `npx wrangler tail`                                   |
-| Add secret           | `npx wrangler secret put NAME`                        |
-| List secrets         | `npx wrangler secret list`                            |
-| Create D1 database   | `npx wrangler d1 create NAME`                         |
-| Run SQL migration    | `npx wrangler d1 execute DB --remote --file=FILE`     |
-| Query D1             | `npx wrangler d1 execute DB --remote --command="SQL"` |
-| Create R2 bucket     | `npx wrangler r2 bucket create NAME`                  |
-| List R2 objects      | `npx wrangler r2 object list BUCKET`                  |
-| Generate types       | `npm run cf-typegen`                                  |
-| Login to Cloudflare  | `npx wrangler login`                                  |
+| Task                        | Command                                               |
+| --------------------------- | ----------------------------------------------------- |
+| **Start dev (workers)**     | `npm run dev`                                         |
+| Start Next.js dev only      | `npm run dev:nextjs`                                  |
+| Build for production        | `npm run build`                                       |
+| Build API worker            | `npm run build:api`                                   |
+| Preview locally             | `npm run preview`                                     |
+| Deploy API worker           | `npm run deploy:api`                                  |
+| Deploy processor            | `npm run deploy:processor`                            |
+| Deploy both workers         | `npm run deploy:all`                                  |
+| Apply migrations (local)    | `npm run migrate`                                     |
+| Apply migrations (remote)   | `npm run migrate:remote`                              |
+| View API worker logs        | `npx wrangler tail`                                   |
+| View processor logs         | `npm run tail:processor`                              |
+| Add secret                  | `npx wrangler secret put NAME`                        |
+| List secrets                | `npx wrangler secret list`                            |
+| Create D1 database          | `npx wrangler d1 create NAME`                         |
+| Run SQL migration           | `npx wrangler d1 execute DB --remote --file=FILE`     |
+| Query D1                    | `npx wrangler d1 execute DB --remote --command="SQL"` |
+| Create R2 bucket            | `npx wrangler r2 bucket create NAME`                  |
+| List R2 objects             | `npx wrangler r2 object list BUCKET`                  |
+| Generate types              | `npm run cf-typegen`                                  |
+| Login to Cloudflare         | `npx wrangler login`                                  |
 
 ---
 
