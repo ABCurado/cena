@@ -2,6 +2,7 @@
   "setup-worktree": [
     "cp $ROOT_WORKTREE_PATH/.env .env",
     "cp $ROOT_WORKTREE_PATH/.dev.vars .dev.vars",
+    "cp -r $ROOT_WORKTREE_PATH/.open-next .open-next",
     "pnpm install",
     "pnpm run migrate"
   ]

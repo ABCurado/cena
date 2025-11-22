@@ -22,6 +22,7 @@ interface VideoTaskMessage {
   model: VideoModel;
   resolution: string;
   duration: number;
+  generateAudio?: boolean; // Whether to generate audio (default: false)
   workspaceId?: number;
   sceneId?: number;
   imageInputs?: ImageInput[]; // Images with purposes (frame or reference)
@@ -151,6 +152,7 @@ async function processVideoTask(
     model,
     resolution,
     duration,
+    generateAudio,
     workspaceId,
     sceneId,
     imageInputs,
@@ -198,6 +200,7 @@ async function processVideoTask(
       resolution,
       duration,
       imageInputs,
+      generateAudio,
       r2Bucket: env.R2_BUCKET,
       apiKey: env.RUNWARE_API_KEY, // Pass API key from Cloudflare Worker env
       baseUrl, // Pass base URL for image access
@@ -409,6 +412,7 @@ async function requeuePendingTasks(env: Env): Promise<number> {
           model: task.model as VideoModel,
           resolution: task.resolution as string,
           duration: task.duration as number,
+          generateAudio: false, // Default to false for re-queued tasks
           workspaceId: (task.workspace_id as number) || undefined,
           sceneId: (task.scene_id as number) || undefined,
           // Note: We can't re-construct imageInputs without additional database queries

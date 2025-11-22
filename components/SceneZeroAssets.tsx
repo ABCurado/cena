@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import type { SceneAsset } from "@/lib/services/types";
-import { useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 interface SceneZeroAssetsProps {
   workspaceId: number;
@@ -23,7 +24,7 @@ export function SceneZeroAssets({
   const [type, setType] = useState<"video" | "image" | "audio">("video");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  async function load() {
+  const load = useCallback(async () => {
     const res = await fetch(
       `/api/workspaces/${workspaceId}/scenes/${sceneId}/assets`
     );
@@ -33,11 +34,11 @@ export function SceneZeroAssets({
       error?: string;
     };
     if (data.success && Array.isArray(data.data)) setAssets(data.data);
-  }
+  }, [workspaceId, sceneId]);
 
   useEffect(() => {
     load();
-  }, [workspaceId, sceneId]);
+  }, [load]);
 
   async function onUpload(file: File | null) {
     if (!file) return;
@@ -277,11 +278,15 @@ export function SceneZeroAssets({
                   </div>
                   <div className="px-3 pb-3">
                     {a.type === "image" && (
-                      <img
-                        src={a.url}
-                        alt={a.name || "image"}
-                        className="w-full rounded"
-                      />
+                      <div className="relative w-full aspect-video">
+                        <Image
+                          src={a.url}
+                          alt={a.name || "image"}
+                          fill
+                          className="object-cover rounded"
+                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                        />
+                      </div>
                     )}
                     {a.type === "video" && (
                       <video src={a.url} className="w-full rounded" controls />

@@ -1,14 +1,16 @@
 -- Migration 011: Scene 0 (special intro assets) and scene_assets table
 
 -- 1) Add special flags to scenes
--- Note: Columns may already exist from a previous migration
--- If ALTER TABLE fails, columns already exist - skip to next section
--- Check schema with: PRAGMA table_info(scenes);
+-- Note: SQLite doesn't support IF NOT EXISTS for ALTER TABLE ADD COLUMN
+-- If columns already exist, this migration will need to be adjusted
 
--- These ALTER TABLE statements will fail if columns already exist
--- If they fail, the columns are already present and can be safely ignored
--- Migration tracking will mark this as failed, but the database state is correct
+-- Add is_special column (0 = regular scene, 1 = special scene like Scene 0)
+ALTER TABLE scenes ADD COLUMN is_special INTEGER NOT NULL DEFAULT 0;
 
+-- Add special_kind column (e.g., 'scene-0' for intro assets scene)
+ALTER TABLE scenes ADD COLUMN special_kind TEXT;
+
+-- Create index for special scenes
 CREATE INDEX IF NOT EXISTS idx_scenes_special ON scenes(is_special, special_kind);
 
 -- 2) Create scene_assets table (stores video/image/audio for a scene with ordering)

@@ -157,3 +157,7 @@ Use this pattern: `XXX_descriptive_name.sql`
 - ✅ **Document why you're not adding a column**
 - ✅ **Test migrations on fresh and existing databases**
 
+
+
+
+

@@ -12,8 +12,8 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import {
   ImagePurpose,
-  isVeo31Model,
   supportsFrameImages,
+  supportsStyleReferences,
   VideoModel,
   WorkspaceImage,
 } from "@/lib/services/types";
@@ -239,15 +239,17 @@ export function ImageLibrary({
                         <SelectItem value="last-frame">
                           🎞️ Last Frame
                         </SelectItem>
-                        {/* Reference images only supported by Veo 3.1 */}
-                        {selectedModel && isVeo31Model(selectedModel) && (
+                        {/* Reference images - check model capabilities */}
+                        {selectedModel && (
                           <>
                             <SelectItem value="reference-asset">
                               🖼️ Reference (Asset)
                             </SelectItem>
-                            <SelectItem value="reference-style">
-                              🎨 Reference (Style)
-                            </SelectItem>
+                            {supportsStyleReferences(selectedModel) && (
+                              <SelectItem value="reference-style">
+                                🎨 Reference (Style)
+                              </SelectItem>
+                            )}
                           </>
                         )}
                       </SelectContent>
@@ -274,19 +276,11 @@ export function ImageLibrary({
           </div>
           {showPurposeControls && selectedModel && (
             <div className="text-xs text-muted-foreground bg-blue-50 dark:bg-blue-900/20 p-2 rounded border border-blue-200 dark:border-blue-800">
-              <div className="font-semibold mb-1">
-                {isVeo31Model(selectedModel)
-                  ? "Veo 3.1 Constraints:"
-                  : "Image Constraints:"}
-              </div>
+              <div className="font-semibold mb-1">Image Constraints:</div>
               <ul className="list-disc list-inside space-y-0.5">
                 <li>Frame images: Max 1 first + 1 last frame</li>
-                {isVeo31Model(selectedModel) && (
-                  <>
-                    <li>References: Max 3 assets OR 1 style</li>
-                    <li>Cannot mix frame images with references</li>
-                  </>
-                )}
+                <li>References: Max 3 assets{supportsStyleReferences(selectedModel) ? " OR 1 style" : ""}</li>
+                <li>Cannot mix frame images with references</li>
               </ul>
             </div>
           )}

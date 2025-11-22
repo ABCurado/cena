@@ -27,9 +27,14 @@ import {
   isVeo31Model,
   PromptTemplate,
   supportsFrameImages,
+  supportsAudioGeneration,
+  supportsStyleReferences,
+  hasNativeAudio,
   VideoModel,
   WorkspaceWithDetails,
+  getDefaultResolution,
 } from "@/lib/services/types";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
@@ -49,6 +54,11 @@ export default function WorkspaceDetailPage() {
   const [templatePrompt, setTemplatePrompt] = useState(""); // Editable prompt from templates
   const [customPrompt, setCustomPrompt] = useState(""); // User's custom prompt
   const [selectedModel, setSelectedModel] = useState<VideoModel>("vidu-q2");
+  const [selectedResolution, setSelectedResolution] = useState<string>("1080p");
+  const [selectedDuration, setSelectedDuration] = useState<number>(8);
+  const [generateAudio, setGenerateAudio] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [generationCount, setGenerationCount] = useState<number>(1);
   const [imagePurposes, setImagePurposes] = useState<Map<number, ImagePurpose>>(
     new Map()
   );
@@ -209,47 +219,54 @@ export default function WorkspaceDetailPage() {
         }
       }
 
-      // Check reference image constraints (Veo 3.1 specific)
-      if (isVeo31Model(selectedModel)) {
-        if (assetCount > 3) {
-          toast({
-            title: "Error",
-            description: "Veo 3.1 supports maximum 3 asset reference images",
-            variant: "destructive",
-          });
-          return;
-        }
+      // Check reference image constraints
+      if (assetCount > 3) {
+        toast({
+          title: "Error",
+          description: "Maximum 3 asset reference images supported",
+          variant: "destructive",
+        });
+        return;
+      }
 
-        if (styleCount > 1) {
-          toast({
-            title: "Error",
-            description: "Veo 3.1 supports maximum 1 style reference image",
-            variant: "destructive",
-          });
-          return;
-        }
+      if (styleCount > 0 && !supportsStyleReferences(selectedModel)) {
+        toast({
+          title: "Error",
+          description: "This model does not support style reference images",
+          variant: "destructive",
+        });
+        return;
+      }
 
-        // Cannot mix asset and style references
-        if (assetCount > 0 && styleCount > 0) {
-          toast({
-            title: "Error",
-            description: "Cannot mix asset and style reference images",
-            variant: "destructive",
-          });
-          return;
-        }
+      if (styleCount > 1) {
+        toast({
+          title: "Error",
+          description: "Maximum 1 style reference image supported",
+          variant: "destructive",
+        });
+        return;
+      }
 
-        // Cannot mix frame images with reference images
-        const hasFrameImages = firstFrameCount > 0 || lastFrameCount > 0;
-        const hasReferenceImages = assetCount > 0 || styleCount > 0;
-        if (hasFrameImages && hasReferenceImages) {
-          toast({
-            title: "Error",
-            description: "Cannot mix frame images with reference images",
-            variant: "destructive",
-          });
-          return;
-        }
+      // Cannot mix asset and style references
+      if (assetCount > 0 && styleCount > 0) {
+        toast({
+          title: "Error",
+          description: "Cannot mix asset and style reference images",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Cannot mix frame images with reference images
+      const hasFrameImages = firstFrameCount > 0 || lastFrameCount > 0;
+      const hasReferenceImages = assetCount > 0 || styleCount > 0;
+      if (hasFrameImages && hasReferenceImages) {
+        toast({
+          title: "Error",
+          description: "Cannot mix frame images with reference images",
+          variant: "destructive",
+        });
+        return;
       }
     }
 
@@ -262,8 +279,6 @@ export default function WorkspaceDetailPage() {
     }, 1000);
 
     try {
-      const modelConfig = AVAILABLE_MODELS.find((m) => m.id === selectedModel);
-
       // Build image_inputs array from imagePurposes
       const image_inputs =
         imagePurposes.size > 0
@@ -279,11 +294,13 @@ export default function WorkspaceDetailPage() {
         body: JSON.stringify({
           prompt: fullPrompt,
           model: selectedModel,
-          resolution: modelConfig?.resolution,
-          duration: modelConfig?.duration,
+          resolution: selectedResolution,
+          duration: selectedDuration,
+          generate_audio: generateAudio,
           workspace_id: workspaceId,
           scene_id: currentSceneId,
           image_inputs,
+          count: generationCount,
         }),
       });
 
@@ -292,6 +309,12 @@ export default function WorkspaceDetailPage() {
 
       const data = (await response.json()) as {
         success: boolean;
+        taskIds?: string[];
+        taskId?: string; // Backward compatibility
+        count?: number;
+        requestedCount?: number;
+        partialSuccess?: boolean;
+        message?: string;
         error?: string;
       };
 
@@ -299,10 +322,25 @@ export default function WorkspaceDetailPage() {
         throw new Error(data.error || "Failed to generate video");
       }
 
-      toast({
-        title: "Success",
-        description: "Video generated successfully!",
-      });
+      const actualCount = data.count || (data.taskIds?.length || (data.taskId ? 1 : 0));
+      const requestedCount = data.requestedCount || generationCount;
+
+      // Show appropriate toast message
+      if (data.partialSuccess) {
+        toast({
+          title: `${actualCount} of ${requestedCount} videos queued! 🎬`,
+          description: data.message || `Created ${actualCount} generation(s) due to concurrent limit.`,
+          duration: 5000,
+        });
+      } else {
+        toast({
+          title: actualCount > 1 ? `${actualCount} videos queued! 🎬` : "Success",
+          description:
+            actualCount > 1
+              ? `Your ${actualCount} videos are being generated.`
+              : "Video generated successfully!",
+        });
+      }
 
       // Clear form
       setTemplatePrompt("");
@@ -500,53 +538,190 @@ export default function WorkspaceDetailPage() {
                   />
                 </div>
 
-                {/* Model Selection */}
-                <div className="mb-4">
-                  <label
-                    htmlFor="model"
-                    className="text-sm font-medium mb-2 block"
-                  >
-                    AI Model
-                  </label>
-                  <Select
-                    value={selectedModel}
-                    onValueChange={(value) =>
-                      setSelectedModel(value as VideoModel)
-                    }
+                {/* Model Selection and Generation Count */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+                  <div className="sm:col-span-2 space-y-2">
+                    <label
+                      htmlFor="model"
+                      className="text-sm font-medium block"
+                    >
+                      AI Model
+                    </label>
+                    <Select
+                      value={selectedModel}
+                      onValueChange={(value) => {
+                        const newModel = value as VideoModel;
+                        setSelectedModel(newModel);
+                        const config = AVAILABLE_MODELS.find((m) => m.id === newModel);
+                        if (config) {
+                          setSelectedDuration(config.duration);
+                          setSelectedResolution(getDefaultResolution(config));
+                          setGenerateAudio(hasNativeAudio(newModel));
+                        }
+                      }}
+                      disabled={isGenerating}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectLabel>Preferred Models</SelectLabel>
+                          {AVAILABLE_MODELS.filter((m) => m.preferred).map(
+                            (model) => (
+                              <SelectItem key={model.id} value={model.id}>
+                                {model.badge} {model.name}
+                              </SelectItem>
+                            )
+                          )}
+                        </SelectGroup>
+                        <SelectSeparator />
+                        <SelectGroup>
+                          <SelectLabel>All Models</SelectLabel>
+                          {AVAILABLE_MODELS.filter((m) => !m.preferred).map(
+                            (model) => (
+                              <SelectItem key={model.id} value={model.id}>
+                                {model.badge} {model.name}
+                              </SelectItem>
+                            )
+                          )}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                    {modelConfig && (
+                      <p className="text-xs text-muted-foreground">
+                        {modelConfig.description}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <label
+                      htmlFor="generationCount"
+                      className="text-sm font-medium block"
+                    >
+                      Generations
+                    </label>
+                    <Select
+                      value={generationCount.toString()}
+                      onValueChange={(value) =>
+                        setGenerationCount(parseInt(value))
+                      }
+                      disabled={isGenerating}
+                    >
+                      <SelectTrigger id="generationCount" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {[1, 2, 3, 4, 5].map((count) => (
+                          <SelectItem key={count} value={count.toString()}>
+                            {count}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground">
+                      Multiple variations
+                    </p>
+                  </div>
+                </div>
+
+                {/* Advanced Options Collapsible Section */}
+                <div className="space-y-2 mb-4">
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvanced(!showAdvanced)}
+                    className="flex items-center gap-2 text-sm font-medium hover:text-primary transition-colors"
                     disabled={isGenerating}
                   >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectLabel>Preferred Models</SelectLabel>
-                        {AVAILABLE_MODELS.filter((m) => m.preferred).map(
-                          (model) => (
-                            <SelectItem key={model.id} value={model.id}>
-                              {model.badge} {model.name}
-                            </SelectItem>
-                          )
-                        )}
-                      </SelectGroup>
-                      <SelectSeparator />
-                      <SelectGroup>
-                        <SelectLabel>All Models</SelectLabel>
-                        {AVAILABLE_MODELS.filter((m) => !m.preferred).map(
-                          (model) => (
-                            <SelectItem key={model.id} value={model.id}>
-                              {model.badge} {model.name}
-                            </SelectItem>
-                          )
-                        )}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                  {modelConfig && (
-                    <p className="text-xs text-muted-foreground mt-2">
-                      {modelConfig.description} • {modelConfig.resolution} •{" "}
-                      {modelConfig.duration}s
-                    </p>
+                    {showAdvanced ? (
+                      <ChevronUp className="h-4 w-4" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4" />
+                    )}
+                    Advanced Options
+                  </button>
+
+                  {showAdvanced && (
+                    <div className="space-y-4 pt-2 border-t">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <label htmlFor="resolution" className="text-sm font-medium">
+                            Resolution
+                          </label>
+                          <Select
+                            value={selectedResolution}
+                            onValueChange={setSelectedResolution}
+                            disabled={
+                              isGenerating ||
+                              (modelConfig?.resolutionOptions.length ?? 0) <= 1
+                            }
+                          >
+                            <SelectTrigger id="resolution">
+                              <SelectValue placeholder="Select resolution" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {modelConfig?.resolutionOptions.map((res) => (
+                                <SelectItem key={res} value={res}>
+                                  {res}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="space-y-2">
+                          <label htmlFor="duration" className="text-sm font-medium">
+                            Duration
+                          </label>
+                          <Select
+                            value={selectedDuration.toString()}
+                            onValueChange={(value) =>
+                              setSelectedDuration(parseInt(value))
+                            }
+                            disabled={
+                              isGenerating ||
+                              (modelConfig?.durationOptions.length ?? 0) <= 1
+                            }
+                          >
+                            <SelectTrigger id="duration">
+                              <SelectValue placeholder="Select duration" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {modelConfig?.durationOptions.map((dur) => (
+                                <SelectItem key={dur} value={dur.toString()}>
+                                  {dur}s
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+
+                      {/* Audio Generation Toggle */}
+                      {supportsAudioGeneration(selectedModel) && (
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              id="generateAudio"
+                              checked={generateAudio}
+                              onChange={(e) => setGenerateAudio(e.target.checked)}
+                              disabled={isGenerating || hasNativeAudio(selectedModel)}
+                              className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                            />
+                            <label htmlFor="generateAudio" className="text-sm font-medium">
+                              Generate Audio
+                            </label>
+                          </div>
+                          {hasNativeAudio(selectedModel) && (
+                            <p className="text-xs text-muted-foreground">
+                              This model generates audio by default
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
 

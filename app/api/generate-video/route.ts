@@ -9,6 +9,7 @@ const requestSchema = z.object({
   model: z.custom<VideoModel>().default("vidu-q2"),
   resolution: z.string().optional(),
   duration: z.number().optional(),
+  generate_audio: z.boolean().optional().default(false), // Whether to generate audio (default: false)
   workspace_id: z.number().optional(),
   scene_id: z.number().optional(), // Scene ID for organizing videos
   image_inputs: z
@@ -24,6 +25,7 @@ const requestSchema = z.object({
       })
     )
     .optional(), // Images with assigned purposes
+  count: z.number().int().min(1).max(5).default(1), // Number of generations (1-5)
 });
 
 export async function POST(request: NextRequest) {
@@ -53,13 +55,15 @@ export async function POST(request: NextRequest) {
       model,
       resolution,
       duration,
+      generate_audio,
       workspace_id,
       scene_id,
       image_inputs,
+      count,
     } = requestSchema.parse(body);
 
     console.log(
-      `Queueing video generation with ${model} model. Prompt:`,
+      `Queueing ${count} video generation(s) with ${model} model. Prompt:`,
       prompt
     );
 
@@ -101,7 +105,10 @@ export async function POST(request: NextRequest) {
       .first();
 
     const activeCount = (activeTasksResult?.count as number) || 0;
-    if (activeCount >= 10) {
+    
+    // Calculate how many generations we can actually create
+    const maxAllowed = 10 - activeCount;
+    if (maxAllowed <= 0) {
       return NextResponse.json(
         {
           success: false,
@@ -111,6 +118,10 @@ export async function POST(request: NextRequest) {
         { status: 429 }
       );
     }
+
+    // Determine how many tasks to create (may be less than requested if limit would be exceeded)
+    const tasksToCreate = Math.min(count, maxAllowed);
+    const partialSuccess = tasksToCreate < count;
 
     // Fetch R2 keys for selected images with purposes (if any)
     let imageInputsWithR2Keys: Array<{ r2Key: string; purpose: ImagePurpose }> =
@@ -151,9 +162,6 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Generate unique task ID
-    const taskId = crypto.randomUUID();
-
     // Get user display info
     const username =
       user.username ||
@@ -162,11 +170,22 @@ export async function POST(request: NextRequest) {
       "Anonymous";
     const userAvatar = user.imageUrl;
 
-    // Create task record immediately
+    // Get base URL from request for constructing absolute image URLs
+    const baseUrl = new URL(request.url).origin;
+    console.log(`Base URL for image access: ${baseUrl}`);
+
+    // Create multiple tasks in a loop
+    const taskIds: string[] = [];
     const now = Date.now();
-    await db
-      .prepare(
-        `INSERT INTO video_tasks (
+
+    for (let i = 0; i < tasksToCreate; i++) {
+      // Generate unique task ID for each generation
+      const taskId = crypto.randomUUID();
+
+      // Create task record immediately
+      await db
+        .prepare(
+          `INSERT INTO video_tasks (
           id,
           user_id,
           prompt,
@@ -180,53 +199,57 @@ export async function POST(request: NextRequest) {
           created_at,
           updated_at
         ) VALUES (?, ?, ?, ?, ?, ?, "pending", ?, ?, ?, ?, ?)`
-      )
-      .bind(
+        )
+        .bind(
+          taskId,
+          userId,
+          prompt,
+          model,
+          resolution || "1080p",
+          duration || 5,
+          workspace_id || null,
+          scene_id || null,
+          imageInputsWithR2Keys.length,
+          now,
+          now
+        )
+        .run();
+
+      console.log(`Task ${taskId} created with status: pending (${i + 1}/${tasksToCreate})`);
+
+      // Send message to queue for processing
+      await videoQueue.send({
         taskId,
         userId,
+        username,
+        userAvatar,
         prompt,
         model,
-        resolution || "1080p",
-        duration || 5,
-        workspace_id || null,
-        scene_id || null,
-        imageInputsWithR2Keys.length,
-        now,
-        now
-      )
-      .run();
+        resolution: resolution || "1080p",
+        duration: duration || 5,
+        generateAudio: generate_audio,
+        workspaceId: workspace_id,
+        sceneId: scene_id,
+        imageInputs:
+          imageInputsWithR2Keys.length > 0 ? imageInputsWithR2Keys : undefined,
+        baseUrl, // Pass base URL so worker can construct absolute image URLs
+      });
 
-    console.log(`Task ${taskId} created with status: pending`);
+      console.log(`Task ${taskId} sent to queue for processing`);
+      taskIds.push(taskId);
+    }
 
-    // Get base URL from request for constructing absolute image URLs
-    const baseUrl = new URL(request.url).origin;
-    console.log(`Base URL for image access: ${baseUrl}`);
-
-    // Send message to queue for processing
-    await videoQueue.send({
-      taskId,
-      userId,
-      username,
-      userAvatar,
-      prompt,
-      model,
-      resolution: resolution || "1080p",
-      duration: duration || 5,
-      workspaceId: workspace_id,
-      sceneId: scene_id,
-      imageInputs:
-        imageInputsWithR2Keys.length > 0 ? imageInputsWithR2Keys : undefined,
-      baseUrl, // Pass base URL so worker can construct absolute image URLs
-    });
-
-    console.log(`Task ${taskId} sent to queue for processing`);
-
-    // Return immediately with task ID
+    // Return immediately with task IDs
     return NextResponse.json({
       success: true,
-      taskId,
+      taskIds,
+      count: tasksToCreate,
+      requestedCount: count,
+      partialSuccess,
       status: "pending",
-      message: "Video generation queued",
+      message: partialSuccess
+        ? `Created ${tasksToCreate} of ${count} requested video generation(s) due to concurrent limit.`
+        : `Created ${tasksToCreate} video generation(s).`,
     });
   } catch (error) {
     console.error("Error creating video task:", error);

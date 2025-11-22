@@ -101,6 +101,9 @@ export interface ModelConfig {
   durationOptions: number[];
   fps?: number; // Frames per second (optional, automatically set by provider if not specified)
   preferred?: boolean; // Mark as preferred model for easier discovery
+  supportsStyleReferences?: boolean; // Whether model supports reference images with style type
+  supportsAudioGeneration?: boolean; // Whether model can generate audio
+  supportsFrameImages?: boolean; // Whether model supports first/last frame images
 }
 
 /**
@@ -120,6 +123,7 @@ export interface VideoGenerateOptions {
   resolution?: string;
   duration?: number;
   imageInputs?: ImageInput[]; // Images with purposes (frame or reference)
+  generateAudio?: boolean; // Whether to generate audio (default: false)
   r2Bucket?: R2Bucket;
   apiKey?: string; // Runware API key (for Cloudflare Workers)
   baseUrl?: string; // Base URL for constructing absolute image URLs
@@ -166,6 +170,9 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     durationOptions: [4, 8, 12],
     fps: 30,
     preferred: true,
+    supportsStyleReferences: false,
+    supportsAudioGeneration: false,
+    supportsFrameImages: false,
   },
   {
     id: "sora-2-pro-720p",
@@ -179,6 +186,9 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     resolutionOptions: ["1792x1024 (7:4)", "1280x720 (16:9)"],
     durationOptions: [4, 8, 12],
     fps: 30,
+    supportsStyleReferences: false,
+    supportsAudioGeneration: false,
+    supportsFrameImages: false,
   },
   // Wan models
   {
@@ -192,6 +202,9 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     duration: 5,
     resolutionOptions: ["1080p"],
     durationOptions: [5],
+    supportsStyleReferences: false,
+    supportsAudioGeneration: true, // Native audio, always generated
+    supportsFrameImages: false,
   },
   {
     id: "wan-2.2-a14b",
@@ -204,6 +217,9 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     duration: 8,
     resolutionOptions: ["480p", "720p"],
     durationOptions: [8],
+    supportsStyleReferences: false,
+    supportsAudioGeneration: false,
+    supportsFrameImages: false,
   },
   // MiniMax models
   {
@@ -220,6 +236,9 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
       "1366x768 (16:9 Standard / Landscape)",
     ],
     durationOptions: [6],
+    supportsStyleReferences: false,
+    supportsAudioGeneration: false,
+    supportsFrameImages: true,
   },
   // Seedance models
   {
@@ -234,6 +253,9 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     resolutionOptions: ["720p", "1080p"],
     durationOptions: [3, 5, 6, 12],
     fps: 24,
+    supportsStyleReferences: false,
+    supportsAudioGeneration: false,
+    supportsFrameImages: false,
   },
   {
     id: "seedance-1.0-pro",
@@ -247,6 +269,9 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     resolutionOptions: ["1080p"],
     durationOptions: [3, 6, 12],
     preferred: true,
+    supportsStyleReferences: false,
+    supportsAudioGeneration: false,
+    supportsFrameImages: false,
   },
   {
     id: "seedance-1.0-pro-fast",
@@ -262,6 +287,9 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     durationOptions: [5, 10],
     fps: 24,
     preferred: true,
+    supportsStyleReferences: false,
+    supportsAudioGeneration: false,
+    supportsFrameImages: false,
   },
   // Google Veo models
   {
@@ -280,6 +308,9 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
       "720p (9:16)",
     ],
     durationOptions: [8],
+    supportsStyleReferences: true,
+    supportsAudioGeneration: true,
+    supportsFrameImages: true,
   },
   {
     id: "google-veo-3.1-fast",
@@ -298,6 +329,9 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     ],
     durationOptions: [8],
     preferred: true,
+    supportsStyleReferences: true,
+    supportsAudioGeneration: true,
+    supportsFrameImages: true,
   },
   // KlingAI models
   {
@@ -311,6 +345,9 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     duration: 5,
     resolutionOptions: ["1080p"],
     durationOptions: [5, 10],
+    supportsStyleReferences: false,
+    supportsAudioGeneration: false,
+    supportsFrameImages: false,
   },
   {
     id: "klingai-2.1-master",
@@ -323,6 +360,9 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     duration: 5,
     resolutionOptions: ["1080p"],
     durationOptions: [5, 10],
+    supportsStyleReferences: false,
+    supportsAudioGeneration: false,
+    supportsFrameImages: false,
   },
   // Vidu models
   {
@@ -337,6 +377,9 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     resolutionOptions: ["1080p"],
     durationOptions: [8],
     preferred: true,
+    supportsStyleReferences: false,
+    supportsAudioGeneration: false,
+    supportsFrameImages: false,
   },
   {
     id: "vidu-q2-turbo",
@@ -350,6 +393,9 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     resolutionOptions: ["720p"],
     durationOptions: [8],
     // Vidu models don't support FPS parameter
+    supportsStyleReferences: false,
+    supportsAudioGeneration: false,
+    supportsFrameImages: false,
   },
   // Lightricks LTX models
   {
@@ -368,6 +414,9 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
       "3840x2160 (4K)",
     ],
     durationOptions: [6, 8, 10, 20],
+    supportsStyleReferences: false,
+    supportsAudioGeneration: true,
+    supportsFrameImages: false,
   },
   {
     id: "ltx-2-pro",
@@ -385,6 +434,9 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
       "3840x2160 (4K)",
     ],
     durationOptions: [6, 8, 10],
+    supportsStyleReferences: false,
+    supportsAudioGeneration: true,
+    supportsFrameImages: false,
   },
   // PixVerse models
   {
@@ -399,6 +451,9 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     duration: 5,
     resolutionOptions: ["1080p"],
     durationOptions: [5],
+    supportsStyleReferences: false,
+    supportsAudioGeneration: false,
+    supportsFrameImages: false,
   },
 ];
 
@@ -610,5 +665,29 @@ export function isVeo31Model(model: VideoModel): boolean {
  * Check if a model supports frame images (first/last frame)
  */
 export function supportsFrameImages(model: VideoModel): boolean {
-  return isVeo31Model(model) || model === "minimax-hailuo-02";
+  const config = getModelConfig(model);
+  return config?.supportsFrameImages ?? false;
+}
+
+/**
+ * Check if a model supports style reference images
+ */
+export function supportsStyleReferences(model: VideoModel): boolean {
+  const config = getModelConfig(model);
+  return config?.supportsStyleReferences ?? false;
+}
+
+/**
+ * Check if a model supports audio generation
+ */
+export function supportsAudioGeneration(model: VideoModel): boolean {
+  const config = getModelConfig(model);
+  return config?.supportsAudioGeneration ?? false;
+}
+
+/**
+ * Check if a model has native audio (always generates audio, cannot be disabled)
+ */
+export function hasNativeAudio(model: VideoModel): boolean {
+  return model === "wan-2.5";
 }

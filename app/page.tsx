@@ -26,11 +26,19 @@ import { useToast } from "@/hooks/use-toast";
 import {
   AVAILABLE_MODELS,
   VideoModel,
-  getModelConfig,
   getDefaultResolution,
+  getModelConfig,
+  hasNativeAudio,
+  supportsAudioGeneration,
 } from "@/lib/services/types";
 import { SignedIn, SignedOut } from "@clerk/nextjs";
-import { Loader2, VideoIcon } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Loader2,
+  Sparkles,
+  VideoIcon,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 
 export default function Home() {
@@ -38,7 +46,10 @@ export default function Home() {
   const [selectedModel, setSelectedModel] = useState<VideoModel>("vidu-q2");
   const [selectedResolution, setSelectedResolution] = useState<string>("1080p");
   const [selectedDuration, setSelectedDuration] = useState<number>(5);
+  const [generateAudio, setGenerateAudio] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGeneratingPrompt, setIsGeneratingPrompt] = useState(false);
   const [pendingTaskIds, setPendingTaskIds] = useState<string[]>([]);
   const [videoHistoryKey, setVideoHistoryKey] = useState(0); // For refreshing VideoHistory
   const { toast } = useToast();
@@ -84,12 +95,14 @@ export default function Home() {
     }
   }, [completedIds, failedIds]);
 
-  // Initialize duration and resolution from default model config on mount
+  // Initialize duration, resolution, and audio from default model config on mount
   useEffect(() => {
     const config = getModelConfig(selectedModel);
     if (config) {
       setSelectedDuration(config.duration);
       setSelectedResolution(getDefaultResolution(config));
+      // Set audio to false by default, or true if model has native audio
+      setGenerateAudio(hasNativeAudio(selectedModel));
     }
   }, []); // Run only on mount
 
@@ -117,6 +130,7 @@ export default function Home() {
           model: selectedModel,
           resolution: selectedResolution,
           duration: selectedDuration,
+          generate_audio: generateAudio,
         }),
       });
 
@@ -152,6 +166,47 @@ export default function Home() {
       });
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleFeelingLucky = async () => {
+    setIsGeneratingPrompt(true);
+
+    try {
+      const response = await fetch("/api/generate-prompt", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+      });
+
+      if (!response.ok) {
+        const errorData = (await response.json()) as { error?: string };
+        throw new Error(errorData.error || "Failed to generate prompt");
+      }
+
+      const data = (await response.json()) as {
+        success: boolean;
+        prompt: string;
+      };
+
+      // Set the generated prompt
+      setPrompt(data.prompt);
+
+      toast({
+        title: "Prompt generated! ✨",
+        description: "Your AI-powered prompt is ready to use",
+        duration: 3000,
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description:
+          error instanceof Error ? error.message : "Failed to generate prompt",
+        variant: "destructive",
+      });
+    } finally {
+      setIsGeneratingPrompt(false);
     }
   };
 
@@ -202,6 +257,8 @@ export default function Home() {
                       if (config) {
                         setSelectedDuration(config.duration);
                         setSelectedResolution(getDefaultResolution(config));
+                        // Reset audio based on model capabilities
+                        setGenerateAudio(hasNativeAudio(newModel));
                       }
                     }}
                     disabled={isSubmitting}
@@ -255,70 +312,149 @@ export default function Home() {
                   </Select>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <label htmlFor="resolution" className="text-sm font-medium">
-                      Resolution
-                    </label>
-                    <Select
-                      value={selectedResolution}
-                      onValueChange={setSelectedResolution}
-                      disabled={
-                        isSubmitting ||
-                        (getModelConfig(selectedModel)?.resolutionOptions
-                          .length ?? 0) <= 1
-                      }
-                    >
-                      <SelectTrigger id="resolution">
-                        <SelectValue placeholder="Select resolution" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {getModelConfig(selectedModel)?.resolutionOptions.map(
-                          (res) => (
-                            <SelectItem key={res} value={res}>
-                              {res}
-                            </SelectItem>
-                          )
-                        )}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                {/* Advanced Options Collapsible Section */}
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvanced(!showAdvanced)}
+                    className="flex items-center gap-2 text-sm font-medium hover:text-primary transition-colors"
+                    disabled={isSubmitting}
+                  >
+                    {showAdvanced ? (
+                      <ChevronUp className="h-4 w-4" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4" />
+                    )}
+                    Advanced Options
+                  </button>
 
-                  <div className="space-y-2">
-                    <label htmlFor="duration" className="text-sm font-medium">
-                      Duration
-                    </label>
-                    <Select
-                      value={selectedDuration.toString()}
-                      onValueChange={(value) =>
-                        setSelectedDuration(parseInt(value))
-                      }
-                      disabled={
-                        isSubmitting ||
-                        (getModelConfig(selectedModel)?.durationOptions
-                          .length ?? 0) <= 1
-                      }
-                    >
-                      <SelectTrigger id="duration">
-                        <SelectValue placeholder="Select duration" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {getModelConfig(selectedModel)?.durationOptions.map(
-                          (dur) => (
-                            <SelectItem key={dur} value={dur.toString()}>
-                              {dur}s
-                            </SelectItem>
-                          )
-                        )}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                  {showAdvanced && (
+                    <div className="space-y-4 pt-2 border-t">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <label
+                            htmlFor="resolution"
+                            className="text-sm font-medium"
+                          >
+                            Resolution
+                          </label>
+                          <Select
+                            value={selectedResolution}
+                            onValueChange={setSelectedResolution}
+                            disabled={
+                              isSubmitting ||
+                              (getModelConfig(selectedModel)?.resolutionOptions
+                                .length ?? 0) <= 1
+                            }
+                          >
+                            <SelectTrigger id="resolution">
+                              <SelectValue placeholder="Select resolution" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {getModelConfig(
+                                selectedModel
+                              )?.resolutionOptions.map((res) => (
+                                <SelectItem key={res} value={res}>
+                                  {res}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="space-y-2">
+                          <label
+                            htmlFor="duration"
+                            className="text-sm font-medium"
+                          >
+                            Duration
+                          </label>
+                          <Select
+                            value={selectedDuration.toString()}
+                            onValueChange={(value) =>
+                              setSelectedDuration(parseInt(value))
+                            }
+                            disabled={
+                              isSubmitting ||
+                              (getModelConfig(selectedModel)?.durationOptions
+                                .length ?? 0) <= 1
+                            }
+                          >
+                            <SelectTrigger id="duration">
+                              <SelectValue placeholder="Select duration" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {getModelConfig(
+                                selectedModel
+                              )?.durationOptions.map((dur) => (
+                                <SelectItem key={dur} value={dur.toString()}>
+                                  {dur}s
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+
+                      {/* Audio Generation Toggle */}
+                      {supportsAudioGeneration(selectedModel) && (
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              id="generateAudio"
+                              checked={generateAudio}
+                              onChange={(e) =>
+                                setGenerateAudio(e.target.checked)
+                              }
+                              disabled={
+                                isSubmitting || hasNativeAudio(selectedModel)
+                              }
+                              className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                            />
+                            <label
+                              htmlFor="generateAudio"
+                              className="text-sm font-medium"
+                            >
+                              Generate Audio
+                            </label>
+                          </div>
+                          {hasNativeAudio(selectedModel) && (
+                            <p className="text-xs text-muted-foreground">
+                              This model generates audio by default
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-2">
-                  <label htmlFor="prompt" className="text-sm font-medium">
-                    Prompt
-                  </label>
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="prompt" className="text-sm font-medium">
+                      Prompt
+                    </label>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleFeelingLucky}
+                      disabled={isGeneratingPrompt || isSubmitting}
+                      className="h-8 text-xs"
+                    >
+                      {isGeneratingPrompt ? (
+                        <>
+                          <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                          Generating...
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="mr-1 h-3 w-3" />
+                          Feeling Lucky
+                        </>
+                      )}
+                    </Button>
+                  </div>
                   <Textarea
                     id="prompt"
                     placeholder="A cinematic cityscape at golden hour, with neon lights reflecting on wet streets..."

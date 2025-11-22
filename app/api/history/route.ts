@@ -40,11 +40,13 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // Fetch history from D1 (newest first) with tag vote data
+    // Fetch history from D1 with time+reactions decay algorithm
     // Exclude uploaded videos (model='uploaded') - they are private to workspaces
+    // Score formula: reaction_score - (age_hours / 24) to balance freshness and quality
+    // Reaction weights: Diamond=5, Eyes=3, Laugh=2, Trash=-10
     const { results } = await db
       .prepare(
-        `SELECT DISTINCT
+        `SELECT 
           vh.id,
           vh.user_id,
           vh.username,
@@ -54,10 +56,21 @@ export async function GET(request: NextRequest) {
           vh.r2_key,
           vh.model,
           vh.tag,
-          vh.created_at
+          vh.created_at,
+          (
+            COALESCE(SUM(CASE WHEN vtv.tag = 'selected' THEN 5 ELSE 0 END), 0) +
+            COALESCE(SUM(CASE WHEN vtv.tag = 'funny' THEN 3 ELSE 0 END), 0) +
+            COALESCE(SUM(CASE WHEN vtv.tag = 'best' THEN 2 ELSE 0 END), 0) +
+            COALESCE(SUM(CASE WHEN vtv.tag = 'trash' THEN -10 ELSE 0 END), 0)
+          ) - 
+          (
+            (CAST(strftime('%s', 'now') AS REAL) - (vh.created_at / 1000.0)) / 86400.0
+          ) AS decay_score
         FROM video_history vh
+        LEFT JOIN video_tag_votes vtv ON vtv.video_id = vh.id
         WHERE vh.model != 'uploaded'
-        ORDER BY vh.created_at DESC
+        GROUP BY vh.id
+        ORDER BY decay_score DESC
         LIMIT ? OFFSET ?`
       )
       .bind(limit, offset)

@@ -37,7 +37,9 @@
     "cf-typegen": "npx wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "tail:processor": "npx wrangler tail --config wrangler.consumer.jsonc",
     "migrate": "yes | npx wrangler d1 migrations apply cena-history --local",
-    "migrate:remote": "npx wrangler d1 migrations apply cena-history --remote"
+    "migrate:remote": "npx wrangler d1 migrations apply cena-history --remote",
+    "cleanup:unfinished-tasks": "npx wrangler d1 execute cena-history --local --file=scripts/cleanup-unfinished-tasks.sql",
+    "check:unfinished-tasks": "npx wrangler d1 execute cena-history --local --file=scripts/check-unfinished-tasks.sql"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^2.0.41",
@@ -66,6 +68,7 @@
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",
     "autoprefixer": "^10.0.1",
+    "concurrently": "^9.2.1",
     "esbuild": "^0.25.11",
     "eslint": "^9.38.0",
     "eslint-config-next": "15.0.3",

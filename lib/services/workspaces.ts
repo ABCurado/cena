@@ -111,16 +111,11 @@ export async function getWorkspace(
             COALESCE(SUM(CASE WHEN vtv.tag = 'best' THEN 1 ELSE 0 END), 0) AS best_count,
             COALESCE(SUM(CASE WHEN vtv.tag = 'trash' THEN 1 ELSE 0 END), 0) AS trash_count,
             CASE 
-              WHEN COALESCE(SUM(CASE WHEN vtv.tag = 'selected' THEN 1 ELSE 0 END), 0) > 0 THEN 1
-              WHEN COALESCE(SUM(CASE WHEN vtv.tag = 'funny' THEN 1 ELSE 0 END), 0) > 0 THEN 2
-              WHEN COALESCE(SUM(CASE WHEN vtv.tag = 'best' THEN 1 ELSE 0 END), 0) > 0 THEN 3
-              WHEN (
-                COALESCE(SUM(CASE WHEN vtv.tag = 'selected' THEN 1 ELSE 0 END), 0) +
-                COALESCE(SUM(CASE WHEN vtv.tag = 'funny' THEN 1 ELSE 0 END), 0) +
-                COALESCE(SUM(CASE WHEN vtv.tag = 'best' THEN 1 ELSE 0 END), 0) +
-                COALESCE(SUM(CASE WHEN vtv.tag = 'trash' THEN 1 ELSE 0 END), 0)
-              ) = 0 THEN 4
-              ELSE 5
+              WHEN COALESCE(SUM(CASE WHEN vtv.tag = 'selected' THEN 1 ELSE 0 END), 0) > 0 THEN 1  -- Diamond
+              WHEN COALESCE(SUM(CASE WHEN vtv.tag = 'funny' THEN 1 ELSE 0 END), 0) > 0 THEN 2     -- Eyes
+              WHEN COALESCE(SUM(CASE WHEN vtv.tag = 'best' THEN 1 ELSE 0 END), 0) > 0 THEN 3      -- Laugh
+              WHEN COALESCE(SUM(CASE WHEN vtv.tag = 'trash' THEN 1 ELSE 0 END), 0) > 0 THEN 5     -- Trash
+              ELSE 4                                                                                -- Nothing
             END AS rank
           FROM scenes s
           LEFT JOIN video_history vh ON vh.scene_id = s.id
@@ -166,10 +161,14 @@ export async function getWorkspace(
           `SELECT DISTINCT vh.*
           FROM video_history vh
           WHERE vh.workspace_id = ? AND vh.scene_id = ?
-          ORDER BY CASE WHEN EXISTS (
-              SELECT 1 FROM video_tag_votes vtv 
-              WHERE vtv.video_id = vh.id AND vtv.tag = 'selected'
-            ) THEN 0 ELSE 1 END,
+          ORDER BY 
+            CASE 
+              WHEN EXISTS (SELECT 1 FROM video_tag_votes WHERE video_id = vh.id AND tag = 'selected') THEN 1  -- Diamond
+              WHEN EXISTS (SELECT 1 FROM video_tag_votes WHERE video_id = vh.id AND tag = 'funny') THEN 2     -- Eyes
+              WHEN EXISTS (SELECT 1 FROM video_tag_votes WHERE video_id = vh.id AND tag = 'best') THEN 3      -- Laugh
+              WHEN EXISTS (SELECT 1 FROM video_tag_votes WHERE video_id = vh.id AND tag = 'trash') THEN 5     -- Trash
+              ELSE 4                                                                                            -- Nothing
+            END ASC,
             vh.created_at DESC`
         )
         .bind(workspaceId, sceneId)
@@ -181,10 +180,14 @@ export async function getWorkspace(
           `SELECT DISTINCT vh.*
           FROM video_history vh
           WHERE vh.workspace_id = ?
-          ORDER BY CASE WHEN EXISTS (
-              SELECT 1 FROM video_tag_votes vtv 
-              WHERE vtv.video_id = vh.id AND vtv.tag = 'selected'
-            ) THEN 0 ELSE 1 END,
+          ORDER BY 
+            CASE 
+              WHEN EXISTS (SELECT 1 FROM video_tag_votes WHERE video_id = vh.id AND tag = 'selected') THEN 1  -- Diamond
+              WHEN EXISTS (SELECT 1 FROM video_tag_votes WHERE video_id = vh.id AND tag = 'funny') THEN 2     -- Eyes
+              WHEN EXISTS (SELECT 1 FROM video_tag_votes WHERE video_id = vh.id AND tag = 'best') THEN 3      -- Laugh
+              WHEN EXISTS (SELECT 1 FROM video_tag_votes WHERE video_id = vh.id AND tag = 'trash') THEN 5     -- Trash
+              ELSE 4                                                                                            -- Nothing
+            END ASC,
             vh.created_at DESC`
         )
         .bind(workspaceId)
@@ -658,16 +661,11 @@ export async function getScenes(
             COALESCE(SUM(CASE WHEN vtv.tag = 'best' THEN 1 ELSE 0 END), 0) AS best_count,
             COALESCE(SUM(CASE WHEN vtv.tag = 'trash' THEN 1 ELSE 0 END), 0) AS trash_count,
             CASE 
-              WHEN COALESCE(SUM(CASE WHEN vtv.tag = 'selected' THEN 1 ELSE 0 END), 0) > 0 THEN 1
-              WHEN COALESCE(SUM(CASE WHEN vtv.tag = 'funny' THEN 1 ELSE 0 END), 0) > 0 THEN 2
-              WHEN COALESCE(SUM(CASE WHEN vtv.tag = 'best' THEN 1 ELSE 0 END), 0) > 0 THEN 3
-              WHEN (
-                COALESCE(SUM(CASE WHEN vtv.tag = 'selected' THEN 1 ELSE 0 END), 0) +
-                COALESCE(SUM(CASE WHEN vtv.tag = 'funny' THEN 1 ELSE 0 END), 0) +
-                COALESCE(SUM(CASE WHEN vtv.tag = 'best' THEN 1 ELSE 0 END), 0) +
-                COALESCE(SUM(CASE WHEN vtv.tag = 'trash' THEN 1 ELSE 0 END), 0)
-              ) = 0 THEN 4
-              ELSE 5
+              WHEN COALESCE(SUM(CASE WHEN vtv.tag = 'selected' THEN 1 ELSE 0 END), 0) > 0 THEN 1  -- Diamond
+              WHEN COALESCE(SUM(CASE WHEN vtv.tag = 'funny' THEN 1 ELSE 0 END), 0) > 0 THEN 2     -- Eyes
+              WHEN COALESCE(SUM(CASE WHEN vtv.tag = 'best' THEN 1 ELSE 0 END), 0) > 0 THEN 3      -- Laugh
+              WHEN COALESCE(SUM(CASE WHEN vtv.tag = 'trash' THEN 1 ELSE 0 END), 0) > 0 THEN 5     -- Trash
+              ELSE 4                                                                                -- Nothing
             END AS rank
           FROM scenes s
           LEFT JOIN video_history vh ON vh.scene_id = s.id
