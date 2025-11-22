@@ -148,9 +148,6 @@ export default function Home() {
       // Add task ID to pending list
       setPendingTaskIds((prev) => [...prev, data.taskId]);
 
-      // Clear prompt for next video
-      setPrompt("");
-
       toast({
         title: "Video queued! 🎬",
         description:

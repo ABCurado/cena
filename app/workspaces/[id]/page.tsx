@@ -342,12 +342,6 @@ export default function WorkspaceDetailPage() {
         });
       }
 
-      // Clear form
-      setTemplatePrompt("");
-      setCustomPrompt("");
-      setSelectedTemplates([]);
-      setImagePurposes(new Map());
-
       // Refresh workspace to show new video
       await fetchWorkspace();
     } catch (error) {
