@@ -28,7 +28,11 @@ interface HistoryItem {
   userVotedTags: string[];
 }
 
-export function VideoHistory() {
+interface VideoHistoryProps {
+  refreshTrigger?: number;
+}
+
+export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
   const { user } = useUser();
   const { toast } = useToast();
   const [items, setItems] = useState<HistoryItem[]>([]);
@@ -74,6 +78,38 @@ export function VideoHistory() {
       setLoading(false);
     }
   }, [loading, hasMore, offset]);
+
+  const refreshData = useCallback(async () => {
+    if (loading) return;
+
+    setLoading(true);
+    // Reset pagination state
+    setOffset(0);
+    setHasMore(true);
+    // Clear existing items
+    setItems([]);
+    
+    try {
+      // Load from the beginning
+      const limit = 10;
+      const response = await fetch(`/api/history?limit=${limit}&offset=0`);
+      const data = (await response.json()) as {
+        success: boolean;
+        data: HistoryItem[];
+        pagination: { limit: number; offset: number; hasMore: boolean };
+      };
+
+      if (data.success) {
+        setItems(data.data);
+        setHasMore(data.pagination.hasMore);
+        setOffset(10);
+      }
+    } catch (error) {
+      console.error("Error refreshing history:", error);
+    } finally {
+      setLoading(false);
+    }
+  }, [loading]);
 
   // Intersection Observer for infinite scroll
   useEffect(() => {
@@ -122,6 +158,14 @@ export function VideoHistory() {
     loadMore();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Refresh data when refreshTrigger changes (e.g., when a new video completes)
+  useEffect(() => {
+    if (refreshTrigger !== undefined && refreshTrigger > 0) {
+      refreshData();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshTrigger]);
 
   const handleDeleteVideo = async (videoId: number) => {
     if (

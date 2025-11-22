@@ -51,7 +51,7 @@ export default function Home() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGeneratingPrompt, setIsGeneratingPrompt] = useState(false);
   const [pendingTaskIds, setPendingTaskIds] = useState<string[]>([]);
-  const [videoHistoryKey, setVideoHistoryKey] = useState(0); // For refreshing VideoHistory
+  const [refreshTrigger, setRefreshTrigger] = useState(0); // For refreshing VideoHistory
   const { toast } = useToast();
 
   // Use pending videos hook for polling
@@ -59,7 +59,7 @@ export default function Home() {
     taskIds: pendingTaskIds,
     onTaskComplete: () => {
       // Refresh video history when a task completes
-      setVideoHistoryKey((prev) => prev + 1);
+      setRefreshTrigger((prev) => prev + 1);
     },
   });
 
@@ -522,7 +522,7 @@ export default function Home() {
           />
 
           {/* Video History */}
-          <VideoHistory key={videoHistoryKey} />
+          <VideoHistory refreshTrigger={refreshTrigger} />
         </div>
       </div>
     </main>
