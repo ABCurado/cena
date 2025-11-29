@@ -6,9 +6,6 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextRequest, NextResponse } from "next/server";
 
-// Max file size: 100MB
-const MAX_FILE_SIZE = 100 * 1024 * 1024;
-
 // Allowed video MIME types
 const ALLOWED_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
 
@@ -94,19 +91,6 @@ export async function POST(
         {
           success: false,
           error: "Invalid file type. Please upload MP4, WebM, or MOV",
-        },
-        { status: 400 }
-      );
-    }
-
-    // Validate file size
-    if (videoFile.size > MAX_FILE_SIZE) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: `File too large. Maximum size is ${
-            MAX_FILE_SIZE / 1024 / 1024
-          }MB`,
         },
         { status: 400 }
       );
