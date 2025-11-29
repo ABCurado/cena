@@ -1,6 +1,7 @@
 "use client";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { SortMode, SortToggle } from "@/components/SortToggle";
 import { VideoTagToggle } from "@/components/VideoTagToggle";
 import { useToast } from "@/hooks/use-toast";
 import { getModelInfo, VideoModel, VideoTag } from "@/lib/services/types";
@@ -41,6 +42,7 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
   const [offset, setOffset] = useState(0);
   const [deletingVideoId, setDeletingVideoId] = useState<number | null>(null);
   const [totalCount, setTotalCount] = useState<number | null>(null);
+  const [sortMode, setSortMode] = useState<SortMode>("emoji");
   const observerTarget = useRef<HTMLDivElement>(null);
 
   // Check if user is admin
@@ -53,7 +55,7 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
     try {
       // First load: 10 videos, subsequent loads: 30 videos
       const limit = offset === 0 ? 10 : 30;
-      const response = await fetch(`/api/history?limit=${limit}&offset=${offset}`);
+      const response = await fetch(`/api/history?limit=${limit}&offset=${offset}&sortBy=${sortMode}`);
       const data = (await response.json()) as {
         success: boolean;
         data: HistoryItem[];
@@ -77,7 +79,7 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
     } finally {
       setLoading(false);
     }
-  }, [loading, hasMore, offset]);
+  }, [loading, hasMore, offset, sortMode]);
 
   const refreshData = useCallback(async () => {
     if (loading) return;
@@ -92,7 +94,7 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
     try {
       // Load from the beginning
       const limit = 10;
-      const response = await fetch(`/api/history?limit=${limit}&offset=0`);
+      const response = await fetch(`/api/history?limit=${limit}&offset=0&sortBy=${sortMode}`);
       const data = (await response.json()) as {
         success: boolean;
         data: HistoryItem[];
@@ -109,7 +111,7 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
     } finally {
       setLoading(false);
     }
-  }, [loading]);
+  }, [loading, sortMode]);
 
   // Intersection Observer for infinite scroll
   useEffect(() => {
@@ -166,6 +168,25 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshTrigger]);
+
+  // Handle sort mode change - reset and reload
+  const handleSortModeChange = useCallback((newMode: SortMode) => {
+    if (newMode === sortMode) return;
+    setSortMode(newMode);
+    // Reset state and trigger reload
+    setItems([]);
+    setOffset(0);
+    setHasMore(true);
+  }, [sortMode]);
+
+  // Reload when sortMode changes
+  useEffect(() => {
+    // Skip initial mount - loadMore already handles it
+    if (items.length === 0 && offset === 0) {
+      loadMore();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sortMode]);
 
   const handleDeleteVideo = async (videoId: number) => {
     if (
@@ -227,7 +248,7 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold">
             Recent Generations
@@ -243,11 +264,14 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
             </p>
           )}
         </div>
-        {totalCount === null && (
-          <p className="text-sm text-muted-foreground">
-            {items.length} video{items.length !== 1 ? "s" : ""}
-          </p>
-        )}
+        <div className="flex items-center gap-3">
+          <SortToggle value={sortMode} onChange={handleSortModeChange} />
+          {totalCount === null && (
+            <p className="text-sm text-muted-foreground">
+              {items.length} video{items.length !== 1 ? "s" : ""}
+            </p>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

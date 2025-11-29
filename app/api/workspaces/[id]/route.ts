@@ -51,17 +51,19 @@ export async function GET(
       );
     }
 
-    // Get optional sceneId query param
+    // Get optional query params
     const { searchParams } = new URL(request.url);
     const sceneIdParam = searchParams.get("sceneId");
     const sceneId = sceneIdParam ? parseInt(sceneIdParam) : undefined;
+    const sortBy = (searchParams.get("sortBy") || "emoji") as "time" | "emoji";
 
     const workspace = await getWorkspace(
       db,
       workspaceId,
       sceneId,
       userId,
-      orgId || null
+      orgId || null,
+      sortBy
     );
 
     if (!workspace) {

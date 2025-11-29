@@ -14,11 +14,12 @@ export async function GET(request: NextRequest) {
     // Get current user (may be null if not authenticated)
     const { userId } = await auth();
 
-    // Get pagination parameters from URL
+    // Get pagination and sorting parameters from URL
     const { searchParams } = new URL(request.url);
     const countOnly = searchParams.get("count") === "true";
     const limit = parseInt(searchParams.get("limit") || "30");
     const offset = parseInt(searchParams.get("offset") || "0");
+    const sortBy = searchParams.get("sortBy") || "emoji"; // "time" or "emoji"
 
     // If count-only request, return total count of non-deleted videos
     if (countOnly) {
@@ -40,13 +41,30 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // Fetch history from D1 with time+reactions decay algorithm
+    // Fetch history from D1
     // Exclude uploaded videos (model='uploaded') - they are private to workspaces
-    // Score formula: reaction_score - (age_hours / 24) to balance freshness and quality
-    // Reaction weights: Diamond=5, Eyes=3, Laugh=2, Trash=-10
-    const { results } = await db
-      .prepare(
-        `SELECT 
+    // sortBy=emoji: Use time+reactions decay algorithm
+    //   Score formula: reaction_score - (age_hours / 24) to balance freshness and quality
+    //   Reaction weights: Diamond=5, Eyes=3, Laugh=2, Trash=-10
+    // sortBy=time: Pure chronological order (most recent first)
+    
+    const query = sortBy === "time"
+      ? `SELECT 
+          vh.id,
+          vh.user_id,
+          vh.username,
+          vh.user_avatar,
+          vh.prompt,
+          vh.video_url,
+          vh.r2_key,
+          vh.model,
+          vh.tag,
+          vh.created_at
+        FROM video_history vh
+        WHERE vh.model != 'uploaded'
+        ORDER BY vh.created_at DESC
+        LIMIT ? OFFSET ?`
+      : `SELECT 
           vh.id,
           vh.user_id,
           vh.username,
@@ -71,8 +89,10 @@ export async function GET(request: NextRequest) {
         WHERE vh.model != 'uploaded'
         GROUP BY vh.id
         ORDER BY decay_score DESC
-        LIMIT ? OFFSET ?`
-      )
+        LIMIT ? OFFSET ?`;
+
+    const { results } = await db
+      .prepare(query)
       .bind(limit, offset)
       .all();
 
