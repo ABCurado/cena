@@ -7,11 +7,13 @@ import type {
   PromptTemplate,
   Scene,
   SceneAsset,
+  SceneZeroSettings,
   VideoRecord,
   Workspace,
   WorkspaceImage,
   WorkspaceWithDetails,
 } from "./types";
+import { DEFAULT_SCENE_ZERO_SETTINGS } from "./types";
 
 /**
  * Validate that a workspace belongs to the specified organization
@@ -776,12 +778,12 @@ export async function createScene(
 }
 
 /**
- * Update scene (name, description)
+ * Update scene (name, description, settings)
  */
 export async function updateScene(
   db: D1Database,
   sceneId: number,
-  data: { name?: string; description?: string | null }
+  data: { name?: string; description?: string | null; settings?: SceneZeroSettings }
 ): Promise<Scene> {
   const now = Date.now();
 
@@ -797,6 +799,10 @@ export async function updateScene(
     if (data.description !== undefined) {
       updates.push("description = ?");
       values.push(data.description);
+    }
+    if (data.settings !== undefined) {
+      updates.push("settings = ?");
+      values.push(JSON.stringify(data.settings));
     }
 
     updates.push("updated_at = ?");
@@ -814,10 +820,62 @@ export async function updateScene(
       .bind(sceneId)
       .first();
 
-    return scene as unknown as Scene;
+    return parseSceneWithSettings(scene as unknown as Scene);
   } catch (error) {
     console.error("Error updating scene:", error);
     throw new Error("Failed to update scene");
+  }
+}
+
+/**
+ * Parse a scene row and deserialize the settings JSON
+ */
+function parseSceneWithSettings(scene: Scene): Scene {
+  if (!scene) return scene;
+  
+  if (scene.settings && typeof scene.settings === "string") {
+    try {
+      scene.settings = JSON.parse(scene.settings);
+    } catch {
+      scene.settings = null;
+    }
+  }
+  
+  return scene;
+}
+
+/**
+ * Get Scene 0 settings for a workspace
+ * Returns merged settings with defaults
+ */
+export async function getSceneZeroSettings(
+  db: D1Database,
+  workspaceId: number
+): Promise<SceneZeroSettings> {
+  try {
+    const scene = await db
+      .prepare(
+        "SELECT settings FROM scenes WHERE workspace_id = ? AND is_special = 1 AND special_kind = 'scene-0'"
+      )
+      .bind(workspaceId)
+      .first();
+
+    if (!scene || !scene.settings) {
+      return { ...DEFAULT_SCENE_ZERO_SETTINGS };
+    }
+
+    const settings = typeof scene.settings === "string" 
+      ? JSON.parse(scene.settings) 
+      : scene.settings;
+
+    // Merge with defaults to ensure all fields exist
+    return {
+      ...DEFAULT_SCENE_ZERO_SETTINGS,
+      ...settings,
+    };
+  } catch (error) {
+    console.error("Error getting Scene 0 settings:", error);
+    return { ...DEFAULT_SCENE_ZERO_SETTINGS };
   }
 }
 

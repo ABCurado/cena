@@ -3,7 +3,8 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import type { SceneAsset } from "@/lib/services/types";
+import type { SceneAsset, SceneZeroSettings } from "@/lib/services/types";
+import { DEFAULT_SCENE_ZERO_SETTINGS } from "@/lib/services/types";
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -23,6 +24,10 @@ export function SceneZeroAssets({
   const [description, setDescription] = useState("");
   const [type, setType] = useState<"video" | "image" | "audio">("video");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  
+  // Settings state
+  const [settings, setSettings] = useState<SceneZeroSettings>(DEFAULT_SCENE_ZERO_SETTINGS);
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
 
   const load = useCallback(async () => {
     const res = await fetch(
@@ -36,9 +41,53 @@ export function SceneZeroAssets({
     if (data.success && Array.isArray(data.data)) setAssets(data.data);
   }, [workspaceId, sceneId]);
 
+  const loadSettings = useCallback(async () => {
+    const res = await fetch(
+      `/api/workspaces/${workspaceId}/scenes/${sceneId}`
+    );
+    const data = (await res.json()) as {
+      success: boolean;
+      data: { settings?: SceneZeroSettings | null };
+      error?: string;
+    };
+    if (data.success && data.data?.settings) {
+      setSettings({
+        ...DEFAULT_SCENE_ZERO_SETTINGS,
+        ...data.data.settings,
+      });
+    }
+  }, [workspaceId, sceneId]);
+
   useEffect(() => {
     load();
-  }, [load]);
+    loadSettings();
+  }, [load, loadSettings]);
+
+  async function saveSettings(newSettings: SceneZeroSettings) {
+    setIsSavingSettings(true);
+    try {
+      const res = await fetch(
+        `/api/workspaces/${workspaceId}/scenes/${sceneId}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ settings: newSettings }),
+        }
+      );
+      const data = (await res.json()) as { success: boolean; error?: string };
+      if (!data.success) throw new Error(data.error || "Failed to save settings");
+      setSettings(newSettings);
+      toast({ title: "Settings saved", description: "Upload limits updated" });
+    } catch (e) {
+      toast({
+        title: "Error",
+        description: e instanceof Error ? e.message : "Failed to save settings",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSavingSettings(false);
+    }
+  }
 
   async function onUpload(file: File | null) {
     if (!file) return;
@@ -215,7 +264,52 @@ export function SceneZeroAssets({
           </div>
         </div>
         <div className="text-xs text-muted-foreground mt-2">
-          Video ≤ 100MB; Images/Audio ≤ 20MB. Generation is disabled in Scene 0.
+          Video ≤ {settings.max_video_file_size_mb}MB{settings.enable_max_file_size ? "" : " (limit disabled)"}; Images/Audio ≤ 20MB. Generation is disabled in Scene 0.
+        </div>
+        
+        {/* Settings Section */}
+        <div className="mt-4 pt-4 border-t border-border/50">
+          <div className="flex items-center gap-2 mb-3">
+            <span className="text-sm font-medium">⚙️ Upload Settings</span>
+          </div>
+          <div className="flex items-center gap-4 flex-wrap">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={settings.enable_max_file_size ?? false}
+                onChange={(e) => {
+                  const newSettings = { ...settings, enable_max_file_size: e.target.checked };
+                  saveSettings(newSettings);
+                }}
+                disabled={isSavingSettings}
+                className="h-4 w-4 rounded border-gray-300"
+              />
+              <span className="text-sm">Enforce max file size</span>
+            </label>
+            <div className="flex items-center gap-2">
+              <label className="text-sm text-muted-foreground">Max video size:</label>
+              <Input
+                type="number"
+                min={1}
+                max={10000}
+                value={settings.max_video_file_size_mb ?? 100}
+                onChange={(e) => {
+                  const value = parseInt(e.target.value);
+                  if (!isNaN(value) && value >= 1 && value <= 10000) {
+                    setSettings({ ...settings, max_video_file_size_mb: value });
+                  }
+                }}
+                onBlur={() => {
+                  if (settings.max_video_file_size_mb !== DEFAULT_SCENE_ZERO_SETTINGS.max_video_file_size_mb) {
+                    saveSettings(settings);
+                  }
+                }}
+                disabled={isSavingSettings}
+                className="w-24 h-8"
+              />
+              <span className="text-sm text-muted-foreground">MB</span>
+            </div>
+          </div>
         </div>
       </div>
 

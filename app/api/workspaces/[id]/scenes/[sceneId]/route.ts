@@ -9,9 +9,15 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
+const sceneZeroSettingsSchema = z.object({
+  max_video_file_size_mb: z.number().min(1).max(10000).optional(),
+  enable_max_file_size: z.boolean().optional(),
+});
+
 const updateSceneSchema = z.object({
   name: z.string().min(1).optional(),
   description: z.string().optional(),
+  settings: sceneZeroSettingsSchema.optional(),
 });
 
 /**

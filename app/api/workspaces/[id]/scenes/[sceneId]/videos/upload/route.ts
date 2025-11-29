@@ -2,12 +2,11 @@ import {
   generateUploadedVideoR2Key,
   uploadUserVideoToR2,
 } from "@/lib/services/r2";
+import { DEFAULT_SCENE_ZERO_SETTINGS } from "@/lib/services/types";
+import { getSceneZeroSettings } from "@/lib/services/workspaces";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextRequest, NextResponse } from "next/server";
-
-// Max file size: 100MB
-const MAX_FILE_SIZE = 100 * 1024 * 1024;
 
 // Allowed video MIME types
 const ALLOWED_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
@@ -99,14 +98,18 @@ export async function POST(
       );
     }
 
-    // Validate file size
-    if (videoFile.size > MAX_FILE_SIZE) {
+    // Get Scene 0 settings for file size validation
+    const sceneZeroSettings = await getSceneZeroSettings(db, workspaceId);
+    const enableMaxFileSize = sceneZeroSettings.enable_max_file_size ?? DEFAULT_SCENE_ZERO_SETTINGS.enable_max_file_size;
+    const maxFileSizeMb = sceneZeroSettings.max_video_file_size_mb ?? DEFAULT_SCENE_ZERO_SETTINGS.max_video_file_size_mb;
+    const maxFileSizeBytes = (maxFileSizeMb ?? 100) * 1024 * 1024;
+
+    // Validate file size if enabled in Scene 0 settings
+    if (enableMaxFileSize && videoFile.size > maxFileSizeBytes) {
       return NextResponse.json(
         {
           success: false,
-          error: `File too large. Maximum size is ${
-            MAX_FILE_SIZE / 1024 / 1024
-          }MB`,
+          error: `File too large. Maximum size is ${maxFileSizeMb}MB`,
         },
         { status: 400 }
       );
