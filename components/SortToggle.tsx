@@ -27,7 +27,7 @@ export function SortToggle({ value, onChange, className }: SortToggleProps) {
           title="Sort by most recent"
         >
           <Clock className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Recent</span>
+          <span className="hidden sm:inline">Time</span>
         </Button>
         <Button
           variant={value === "emoji" ? "default" : "ghost"}
@@ -37,7 +37,7 @@ export function SortToggle({ value, onChange, className }: SortToggleProps) {
           title="Sort by reactions"
         >
           <Sparkles className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Best</span>
+          <span className="hidden sm:inline">Emojy</span>
         </Button>
       </div>
     </div>
