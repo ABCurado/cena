@@ -1,6 +1,6 @@
 -- Migration: Update video_history.scene_id FK to ON DELETE SET NULL
 -- D1/SQLite requires table rebuild to change foreign keys
--- Note: D1 runs all SQL in a single transaction automatically
+-- Note: D1 doesn't support BEGIN TRANSACTION in SQL, but operations are atomic
 
 PRAGMA foreign_keys=off;
 
@@ -72,3 +72,5 @@ CREATE INDEX IF NOT EXISTS idx_video_history_workspace ON video_history(workspac
 CREATE INDEX IF NOT EXISTS idx_video_history_scene ON video_history(scene_id);
 
 PRAGMA foreign_keys=on;
+
+
