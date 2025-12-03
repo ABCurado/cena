@@ -40,16 +40,6 @@ export function VideoUploadModal({
       return;
     }
 
-    // Validate file size (100MB max)
-    if (file.size > 100 * 1024 * 1024) {
-      toast({
-        title: "Error",
-        description: "File too large (max 100MB)",
-        variant: "destructive",
-      });
-      return;
-    }
-
     setSelectedVideoFile(file);
   };
 
@@ -223,7 +213,7 @@ export function VideoUploadModal({
 
           {/* Format Info */}
           <p className="text-xs text-muted-foreground text-center mt-4">
-            Supported formats: MP4, WebM, MOV • Max size: 100MB
+            Supported formats: MP4, WebM, MOV
           </p>
         </div>
       </div>
