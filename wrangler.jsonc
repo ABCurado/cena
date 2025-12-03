@@ -20,6 +20,7 @@
     {
       "binding": "DB",
       "database_id": "b19e016c-4807-450e-81e1-14c2a7078e3c",
+      "database_name": "cena-history",
       "migrations_dir": "database/migrations"
     }
   ],
