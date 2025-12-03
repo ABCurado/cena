@@ -23,6 +23,7 @@
     "typescript"
   ],
   "scripts": {
+    "predev": "pnpm run migrate && pnpm run build:api",
     "dev": "npx wrangler dev -c wrangler.jsonc -c wrangler.consumer.jsonc --persist-to .wrangler/state",
     "dev:nextjs": "next dev",
     "build": "next build",
@@ -36,7 +37,7 @@
     "deploy:all": "pnpm run build:api && (pnpm run deploy:api:only & pnpm run deploy:processor & wait)",
     "cf-typegen": "npx wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "tail:processor": "npx wrangler tail --config wrangler.consumer.jsonc",
-    "migrate": "yes | npx wrangler d1 migrations apply cena-history --local",
+    "migrate": "echo 'y' | npx wrangler d1 migrations apply cena-history --local -c wrangler.jsonc",
     "migrate:remote": "npx wrangler d1 migrations apply cena-history --remote",
     "cleanup:unfinished-tasks": "npx wrangler d1 execute cena-history --local --file=scripts/cleanup-unfinished-tasks.sql",
     "check:unfinished-tasks": "npx wrangler d1 execute cena-history --local --file=scripts/check-unfinished-tasks.sql"
