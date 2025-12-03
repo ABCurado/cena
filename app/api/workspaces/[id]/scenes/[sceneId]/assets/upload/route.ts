@@ -7,10 +7,6 @@ import {
   uploadSceneAssetToR2,
 } from "@/lib/services/r2";
 
-const MAX_VIDEO_SIZE = 100 * 1024 * 1024; // 100MB
-const MAX_IMAGE_SIZE = 20 * 1024 * 1024; // 20MB
-const MAX_AUDIO_SIZE = 20 * 1024 * 1024; // 20MB
-
 const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const AUDIO_TYPES = ["audio/mpeg", "audio/wav", "audio/mp4", "audio/aac", "audio/webm", "audio/ogg"];
@@ -87,22 +83,13 @@ export async function POST(
       if (!VIDEO_TYPES.includes(mime)) {
         return NextResponse.json({ success: false, error: "Invalid video type" }, { status: 400 });
       }
-      if (size > MAX_VIDEO_SIZE) {
-        return NextResponse.json({ success: false, error: "Video too large (max 100MB)" }, { status: 400 });
-      }
     } else if (type === "image") {
       if (!IMAGE_TYPES.includes(mime)) {
         return NextResponse.json({ success: false, error: "Invalid image type" }, { status: 400 });
       }
-      if (size > MAX_IMAGE_SIZE) {
-        return NextResponse.json({ success: false, error: "Image too large (max 20MB)" }, { status: 400 });
-      }
     } else if (type === "audio") {
       if (!AUDIO_TYPES.includes(mime)) {
         return NextResponse.json({ success: false, error: "Invalid audio type" }, { status: 400 });
-      }
-      if (size > MAX_AUDIO_SIZE) {
-        return NextResponse.json({ success: false, error: "Audio too large (max 20MB)" }, { status: 400 });
       }
     }
 

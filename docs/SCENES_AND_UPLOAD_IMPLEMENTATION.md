@@ -126,7 +126,6 @@ Features:
 
 - Accepts multipart/form-data with video file and description
 - Validates file type (MP4, WebM, MOV only)
-- Validates file size (max 100MB)
 - Verifies scene belongs to workspace
 - Uploads to R2
 - Saves to video_history with model='uploaded'
@@ -213,7 +212,6 @@ Added visual distinction:
 
 1. User selects a scene
 2. User clicks "Select Video File" in Upload Video card
-3. User chooses MP4, WebM, or MOV file (max 100MB)
 4. User optionally adds description
 5. User clicks "Upload Video"
 6. Video uploads to R2 and appears in current scene
@@ -253,7 +251,6 @@ Added visual distinction:
 - Authentication required for all operations
 - Scene ownership verified before operations
 - File type validation (server-side)
-- File size limits enforced (100MB)
 - Workspace/scene relationship verified
 - Prevent deletion of last scene
 
