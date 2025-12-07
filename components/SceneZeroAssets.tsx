@@ -289,7 +289,7 @@ export function SceneZeroAssets({
                       </div>
                     )}
                     {a.type === "video" && (
-                      <video src={a.url} className="w-full rounded" controls />
+                      <video src={a.url} className="w-full rounded" controls preload="metadata" />
                     )}
                     {a.type === "audio" && (
                       <audio src={a.url} className="w-full" controls />
