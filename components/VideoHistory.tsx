@@ -44,6 +44,7 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
   const [totalCount, setTotalCount] = useState<number | null>(null);
   const [sortMode, setSortMode] = useState<SortMode>("emoji");
   const observerTarget = useRef<HTMLDivElement>(null);
+  const isSortingRef = useRef(false); // Track when sort mode is changing
 
   // Check if user is admin
   const isAdmin = user?.publicMetadata?.admin === true;
@@ -117,6 +118,8 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
+        // Don't trigger during sort mode transitions
+        if (isSortingRef.current) return;
         if (entries[0].isIntersecting && hasMore && !loading) {
           loadMore();
         }
@@ -169,24 +172,41 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshTrigger]);
 
-  // Handle sort mode change - reset and reload
-  const handleSortModeChange = useCallback((newMode: SortMode) => {
-    if (newMode === sortMode) return;
+  // Handle sort mode change - reset and reload directly
+  const handleSortModeChange = useCallback(async (newMode: SortMode) => {
+    if (newMode === sortMode || loading) return;
+    
+    // Block IntersectionObserver during sort transition
+    isSortingRef.current = true;
+    
+    // Update sort mode state and mark as loading
+    // DON'T clear items yet - this prevents layout shift that causes page reload
     setSortMode(newMode);
-    // Reset state and trigger reload
-    setItems([]);
-    setOffset(0);
-    setHasMore(true);
-  }, [sortMode]);
+    setLoading(true);
+    
+    // Fetch directly with new sort mode (avoids closure issues)
+    try {
+      const response = await fetch(`/api/history?limit=10&offset=0&sortBy=${newMode}`);
+      const data = (await response.json()) as {
+        success: boolean;
+        data: HistoryItem[];
+        pagination: { limit: number; offset: number; hasMore: boolean };
+      };
 
-  // Reload when sortMode changes
-  useEffect(() => {
-    // Skip initial mount - loadMore already handles it
-    if (items.length === 0 && offset === 0) {
-      loadMore();
+      if (data.success) {
+        // Now replace items atomically - no layout shift
+        setItems(data.data);
+        setHasMore(data.pagination.hasMore);
+        setOffset(10);
+      }
+    } catch (error) {
+      console.error("Error loading history:", error);
+    } finally {
+      setLoading(false);
+      // Re-enable IntersectionObserver after data is loaded
+      isSortingRef.current = false;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sortMode]);
+  }, [sortMode, loading]);
 
   const handleDeleteVideo = async (videoId: number) => {
     if (
