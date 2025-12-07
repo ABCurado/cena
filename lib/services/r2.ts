@@ -238,3 +238,120 @@ export async function uploadSceneAssetToR2(
   const publicUrl = `/api/video/${encodeURIComponent(key)}`;
   return { key, publicUrl };
 }
+
+/**
+ * R2 Multipart Upload interfaces and functions
+ * Used for large file uploads (>50MB) to avoid Cloudflare Workers 100MB request limit
+ */
+export interface R2MultipartUploadInit {
+  uploadId: string;
+  key: string;
+}
+
+export interface R2MultipartUploadPart {
+  partNumber: number;
+  etag: string;
+}
+
+/**
+ * Initiate a multipart upload to R2
+ */
+export async function createMultipartUpload(
+  r2Bucket: R2Bucket,
+  key: string,
+  contentType: string
+): Promise<R2MultipartUploadInit> {
+  try {
+    const upload = await r2Bucket.createMultipartUpload(key, {
+      httpMetadata: {
+        contentType,
+      },
+    });
+
+    return {
+      uploadId: upload.uploadId,
+      key: upload.key,
+    };
+  } catch (error) {
+    console.error("Error creating multipart upload:", error);
+    throw new Error(
+      `Failed to create multipart upload: ${
+        error instanceof Error ? error.message : "Unknown error"
+      }`
+    );
+  }
+}
+
+/**
+ * Upload a single part of a multipart upload
+ */
+export async function uploadPart(
+  r2Bucket: R2Bucket,
+  key: string,
+  uploadId: string,
+  partNumber: number,
+  chunk: ArrayBuffer | Blob
+): Promise<R2MultipartUploadPart> {
+  try {
+    const upload = r2Bucket.resumeMultipartUpload(key, uploadId);
+    const part = await upload.uploadPart(partNumber, chunk);
+
+    return {
+      partNumber: part.partNumber,
+      etag: part.etag,
+    };
+  } catch (error) {
+    console.error(`Error uploading part ${partNumber}:`, error);
+    throw new Error(
+      `Failed to upload part ${partNumber}: ${
+        error instanceof Error ? error.message : "Unknown error"
+      }`
+    );
+  }
+}
+
+/**
+ * Complete a multipart upload
+ */
+export async function completeMultipartUpload(
+  r2Bucket: R2Bucket,
+  key: string,
+  uploadId: string,
+  parts: R2MultipartUploadPart[]
+): Promise<R2UploadResult> {
+  try {
+    const upload = r2Bucket.resumeMultipartUpload(key, uploadId);
+    await upload.complete(parts);
+
+    const publicUrl = `/api/video/${encodeURIComponent(key)}`;
+
+    return {
+      key,
+      publicUrl,
+    };
+  } catch (error) {
+    console.error("Error completing multipart upload:", error);
+    throw new Error(
+      `Failed to complete multipart upload: ${
+        error instanceof Error ? error.message : "Unknown error"
+      }`
+    );
+  }
+}
+
+/**
+ * Abort a multipart upload
+ */
+export async function abortMultipartUpload(
+  r2Bucket: R2Bucket,
+  key: string,
+  uploadId: string
+): Promise<void> {
+  try {
+    const upload = r2Bucket.resumeMultipartUpload(key, uploadId);
+    await upload.abort();
+  } catch (error) {
+    console.error("Error aborting multipart upload:", error);
+    // Don't throw - abort is best effort
+  }
+}
