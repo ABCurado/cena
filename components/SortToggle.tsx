@@ -34,7 +34,7 @@ export function SortToggle({ value, onChange, className }: SortToggleProps) {
           size="sm"
           onClick={() => onChange("emoji")}
           className={`h-7 px-3 text-xs gap-1.5 ${value === "emoji" ? "shadow-sm" : "text-muted-foreground"}`}
-          title="Sort by reactions"
+          title="Sort by emoji: 💎 → 👀 → 😂 → no emojy → 🗑️"
         >
           <Sparkles className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Emojy</span>
