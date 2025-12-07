@@ -344,7 +344,7 @@ export default function WorkspaceDetailPage() {
           description:
             actualCount > 1
               ? `Your ${actualCount} videos are being generated.`
-              : "Video generated successfully!",
+              : "Your video is being generated. You can continue creating more videos.",
         });
       }
 

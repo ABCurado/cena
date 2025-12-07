@@ -215,7 +215,7 @@ export function SceneZeroAssets({
           </div>
         </div>
         <div className="text-xs text-muted-foreground mt-2">
-          Video ≤ 100MB; Images/Audio ≤ 20MB. Generation is disabled in Scene 0.
+          Generation is disabled in Scene 0.
         </div>
       </div>
 
@@ -289,7 +289,7 @@ export function SceneZeroAssets({
                       </div>
                     )}
                     {a.type === "video" && (
-                      <video src={a.url} className="w-full rounded" controls />
+                      <video src={a.url} className="w-full rounded" controls preload="metadata" />
                     )}
                     {a.type === "audio" && (
                       <audio src={a.url} className="w-full" controls />
