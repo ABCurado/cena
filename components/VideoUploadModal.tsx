@@ -24,6 +24,11 @@ export function VideoUploadModal({
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [selectedVideoFile, setSelectedVideoFile] = useState<File | null>(null);
   const [uploadDescription, setUploadDescription] = useState("");
+  const [uploadProgress, setUploadProgress] = useState(0);
+
+  // 75MB threshold - use multipart upload for larger files
+  const MULTIPART_THRESHOLD = 75 * 1024 * 1024; // 75MB
+  const CHUNK_SIZE = 10 * 1024 * 1024; // 10MB chunks
 
   const handleVideoFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -43,6 +48,121 @@ export function VideoUploadModal({
     setSelectedVideoFile(file);
   };
 
+  const uploadMultipart = async (file: File) => {
+    // Step 1: Initiate multipart upload
+    const initiateResponse = await fetch(
+      `/api/workspaces/${workspaceId}/scenes/${sceneId}/videos/upload/initiate`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileName: file.name,
+          fileSize: file.size,
+          contentType: file.type,
+        }),
+      }
+    );
+
+    const initiateData = (await initiateResponse.json()) as {
+      success: boolean;
+      data?: { uploadId: string; key: string; r2Key: string };
+      error?: string;
+    };
+
+    if (!initiateData.success || !initiateData.data) {
+      throw new Error(initiateData.error || "Failed to initiate upload");
+    }
+
+    const { uploadId, r2Key } = initiateData.data;
+
+    // Step 2: Upload chunks
+    const totalChunks = Math.ceil(file.size / CHUNK_SIZE);
+    const uploadedParts: Array<{ partNumber: number; etag: string }> = [];
+
+    for (let i = 0; i < totalChunks; i++) {
+      const start = i * CHUNK_SIZE;
+      const end = Math.min(start + CHUNK_SIZE, file.size);
+      const chunk = file.slice(start, end);
+      const partNumber = i + 1;
+
+      const chunkFormData = new FormData();
+      chunkFormData.append("chunk", chunk);
+      chunkFormData.append("uploadId", uploadId);
+      chunkFormData.append("r2Key", r2Key);
+      chunkFormData.append("partNumber", partNumber.toString());
+
+      const partResponse = await fetch(
+        `/api/workspaces/${workspaceId}/scenes/${sceneId}/videos/upload/part`,
+        {
+          method: "POST",
+          body: chunkFormData,
+        }
+      );
+
+      const partData = (await partResponse.json()) as {
+        success: boolean;
+        data?: { partNumber: number; etag: string };
+        error?: string;
+      };
+
+      if (!partData.success || !partData.data) {
+        throw new Error(partData.error || `Failed to upload part ${partNumber}`);
+      }
+
+      uploadedParts.push(partData.data);
+      setUploadProgress(Math.round(((i + 1) / totalChunks) * 90)); // 90% for upload, 10% for completion
+    }
+
+    // Step 3: Complete multipart upload
+    const completeResponse = await fetch(
+      `/api/workspaces/${workspaceId}/scenes/${sceneId}/videos/upload/complete`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          uploadId,
+          r2Key,
+          parts: uploadedParts,
+          description: uploadDescription || "Uploaded video",
+        }),
+      }
+    );
+
+    const completeData = (await completeResponse.json()) as {
+      success: boolean;
+      error?: string;
+    };
+
+    if (!completeData.success) {
+      throw new Error(completeData.error || "Failed to complete upload");
+    }
+
+    setUploadProgress(100);
+  };
+
+  const uploadDirect = async (file: File) => {
+    const formData = new FormData();
+    formData.append("video", file);
+    formData.append("description", uploadDescription || "Uploaded video");
+
+    const response = await fetch(
+      `/api/workspaces/${workspaceId}/scenes/${sceneId}/videos/upload`,
+      {
+        method: "POST",
+        body: formData,
+      }
+    );
+
+    const data = (await response.json()) as {
+      success: boolean;
+      error?: string;
+    };
+
+    if (!data.success) {
+      throw new Error(data.error || "Upload failed");
+    }
+  };
+
   const handleUploadVideo = async () => {
     if (!selectedVideoFile || !sceneId) {
       toast({
@@ -54,27 +174,15 @@ export function VideoUploadModal({
     }
 
     setUploadingVideo(true);
+    setUploadProgress(0);
 
     try {
-      const formData = new FormData();
-      formData.append("video", selectedVideoFile);
-      formData.append("description", uploadDescription || "Uploaded video");
-
-      const response = await fetch(
-        `/api/workspaces/${workspaceId}/scenes/${sceneId}/videos/upload`,
-        {
-          method: "POST",
-          body: formData,
-        }
-      );
-
-      const data = (await response.json()) as {
-        success: boolean;
-        error?: string;
-      };
-
-      if (!data.success) {
-        throw new Error(data.error || "Upload failed");
+      // Use multipart upload for files larger than threshold
+      if (selectedVideoFile.size > MULTIPART_THRESHOLD) {
+        await uploadMultipart(selectedVideoFile);
+      } else {
+        await uploadDirect(selectedVideoFile);
+        setUploadProgress(100);
       }
 
       toast({ title: "Success", description: "Video uploaded successfully!" });
@@ -82,6 +190,7 @@ export function VideoUploadModal({
       // Clear form and close modal
       setSelectedVideoFile(null);
       setUploadDescription("");
+      setUploadProgress(0);
       onUploadSuccess();
       onClose();
     } catch (error) {
@@ -90,6 +199,7 @@ export function VideoUploadModal({
         description: error instanceof Error ? error.message : "Upload failed",
         variant: "destructive",
       });
+      setUploadProgress(0);
     } finally {
       setUploadingVideo(false);
     }
@@ -160,7 +270,26 @@ export function VideoUploadModal({
                 <p className="text-xs text-muted-foreground">
                   {(selectedVideoFile.size / 1024 / 1024).toFixed(2)} MB •{" "}
                   {selectedVideoFile.type}
+                  {selectedVideoFile.size > MULTIPART_THRESHOLD && (
+                    <span className="ml-2 text-blue-600 dark:text-blue-400">
+                      (Large file - will use chunked upload)
+                    </span>
+                  )}
                 </p>
+              </div>
+            )}
+            {uploadingVideo && uploadProgress > 0 && (
+              <div className="mt-2">
+                <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
+                  <span>Uploading...</span>
+                  <span>{uploadProgress}%</span>
+                </div>
+                <div className="w-full bg-secondary rounded-full h-2">
+                  <div
+                    className="bg-primary h-2 rounded-full transition-all duration-300"
+                    style={{ width: `${uploadProgress}%` }}
+                  />
+                </div>
               </div>
             )}
           </div>

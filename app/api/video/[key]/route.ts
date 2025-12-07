@@ -21,34 +21,34 @@ export async function GET(
       );
     }
 
-    // Get the video from R2
-    const object = await r2Bucket.get(key);
-
-    if (!object) {
-      console.log(`[Video Serve] Video not found: ${key}`);
-      return NextResponse.json({ error: "Video not found" }, { status: 404 });
-    }
-
-    console.log(
-      `[Video Serve] Serving video: ${key}, size: ${object.size} bytes`
-    );
-
-    // Determine content type based on file extension
-    const contentType = key.toLowerCase().endsWith(".mp4")
-      ? "video/mp4"
-      : object.httpMetadata?.contentType || "application/octet-stream";
-
     // Handle range requests for video streaming
     const range = request.headers.get("range");
 
     if (range) {
+      // For range requests, use head() first to get metadata without fetching the body
+      const headObject = await r2Bucket.head(key);
+
+      if (!headObject) {
+        console.log(`[Video Serve] Video not found: ${key}`);
+        return NextResponse.json({ error: "Video not found" }, { status: 404 });
+      }
+
+      const fileSize = headObject.size;
+      const contentType = key.toLowerCase().endsWith(".mp4")
+        ? "video/mp4"
+        : headObject.httpMetadata?.contentType || "application/octet-stream";
+
       // Parse range header
       const parts = range.replace(/bytes=/, "").split("-");
       const start = parseInt(parts[0], 10);
-      const end = parts[1] ? parseInt(parts[1], 10) : object.size - 1;
+      const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
       const chunksize = end - start + 1;
 
-      // Get the range from R2
+      console.log(
+        `[Video Serve] Range request for ${key}: bytes ${start}-${end}/${fileSize}`
+      );
+
+      // Get only the requested range from R2
       const rangeObject = await r2Bucket.get(key, {
         range: { offset: start, length: chunksize },
       });
@@ -63,7 +63,7 @@ export async function GET(
       return new NextResponse(rangeObject.body, {
         status: 206,
         headers: {
-          "Content-Range": `bytes ${start}-${end}/${object.size}`,
+          "Content-Range": `bytes ${start}-${end}/${fileSize}`,
           "Accept-Ranges": "bytes",
           "Content-Length": chunksize.toString(),
           "Content-Type": contentType,
@@ -71,6 +71,23 @@ export async function GET(
         },
       });
     }
+
+    // Full file request - get the entire object
+    const object = await r2Bucket.get(key);
+
+    if (!object) {
+      console.log(`[Video Serve] Video not found: ${key}`);
+      return NextResponse.json({ error: "Video not found" }, { status: 404 });
+    }
+
+    console.log(
+      `[Video Serve] Serving full video: ${key}, size: ${object.size} bytes`
+    );
+
+    // Determine content type based on file extension
+    const contentType = key.toLowerCase().endsWith(".mp4")
+      ? "video/mp4"
+      : object.httpMetadata?.contentType || "application/octet-stream";
 
     // Full file response
     return new NextResponse(object.body, {
