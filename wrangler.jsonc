@@ -3,7 +3,7 @@
   "main": ".open-next/worker.js",
   "name": "cena",
   // Get your account ID from: https://dash.cloudflare.com/ (right sidebar)
-  "account_id": "YOUR_CLOUDFLARE_ACCOUNT_ID",
+  "account_id": "7fa405517686bca61471b3c57f0012bd",
   "compatibility_date": "2025-03-25",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
@@ -43,12 +43,12 @@
   },
   // Optional: Add your custom domain routes here
   // Example:
-  // "routes": [
-  //   {
-  //     "pattern": "yourdomain.com",
-  //     "custom_domain": true
-  //   }
-  // ],
+  "routes": [
+    {
+      "pattern": "trycena.studio",
+      "custom_domain": true
+    }
+  ],
   "observability": {
     "logs": {
       "enabled": true
