@@ -208,6 +208,36 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
     }
   }, [sortMode, loading]);
 
+  // Re-sort data after tag change (without clearing items to avoid layout shift)
+  const resortCurrentData = useCallback(async () => {
+    if (loading) return;
+    
+    // Block IntersectionObserver during re-sort
+    isSortingRef.current = true;
+    setLoading(true);
+    
+    try {
+      const response = await fetch(`/api/history?limit=10&offset=0&sortBy=${sortMode}`);
+      const data = (await response.json()) as {
+        success: boolean;
+        data: HistoryItem[];
+        pagination: { limit: number; offset: number; hasMore: boolean };
+      };
+
+      if (data.success) {
+        // Replace items atomically - no layout shift
+        setItems(data.data);
+        setHasMore(data.pagination.hasMore);
+        setOffset(10);
+      }
+    } catch (error) {
+      console.error("Error re-sorting history:", error);
+    } finally {
+      setLoading(false);
+      isSortingRef.current = false;
+    }
+  }, [loading, sortMode]);
+
   const handleDeleteVideo = async (videoId: number) => {
     if (
       !confirm(
@@ -357,6 +387,7 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
                     tagCounts={item.tagCounts}
                     userVotedTags={item.userVotedTags}
                     onTagUpdate={(newTag, tagCounts, userVotedTags) => {
+                      // Update local state immediately
                       setItems((prev) =>
                         prev.map((i) =>
                           i.id === item.id
@@ -364,6 +395,13 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
                             : i
                         )
                       );
+                      // If in emoji sort mode, re-sort based on new tag counts
+                      if (sortMode === "emoji") {
+                        // Small delay to let the server persist the vote before refetching
+                        setTimeout(() => {
+                          resortCurrentData();
+                        }, 300);
+                      }
                     }}
                   />
                   {isAdmin && (
