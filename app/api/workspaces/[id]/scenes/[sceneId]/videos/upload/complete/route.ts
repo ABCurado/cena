@@ -76,8 +76,9 @@ export async function POST(
       r2Key: string;
       parts: R2MultipartUploadPart[];
       description?: string;
+      hasAudio?: boolean;
     };
-    const { uploadId, r2Key, parts, description } = body;
+    const { uploadId, r2Key, parts, description, hasAudio } = body;
 
     if (!uploadId || !r2Key || !parts || !Array.isArray(parts)) {
       return NextResponse.json(
@@ -121,8 +122,9 @@ export async function POST(
           model,
           workspace_id,
           scene_id,
+          has_audio,
           created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, 'uploaded', ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, 'uploaded', ?, ?, ?, ?)`
       )
       .bind(
         userId,
@@ -133,6 +135,7 @@ export async function POST(
         uploadResult.key,
         workspaceId,
         sceneIdNum,
+        hasAudio ? 1 : 0,
         now
       )
       .run();

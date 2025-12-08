@@ -646,9 +646,9 @@ export default function WorkspaceDetailPage() {
                   </div>
                 </div>
 
-                {/* Audio Toggle - visible for models that support audio */}
+                {/* Audio Toggle - compact checkbox for models that support audio */}
                 {supportsAudioGeneration(selectedModel) && (
-                  <div className="flex items-center gap-3 p-3 mb-4 bg-secondary/30 rounded-lg border">
+                  <div className="flex items-center gap-2 mb-4">
                     <input
                       type="checkbox"
                       id="generateAudioMain"
@@ -657,18 +657,9 @@ export default function WorkspaceDetailPage() {
                       disabled={isGenerating || hasNativeAudio(selectedModel)}
                       className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
                     />
-                    <div className="flex-1">
-                      <label htmlFor="generateAudioMain" className="text-sm font-medium cursor-pointer">
-                        🔊 Generate with Audio
-                      </label>
-                      <p className="text-xs text-muted-foreground">
-                        {hasNativeAudio(selectedModel)
-                          ? "This model always generates audio"
-                          : generateAudio
-                          ? "Video will include AI-generated sound"
-                          : "Video will be silent (no audio)"}
-                      </p>
-                    </div>
+                    <label htmlFor="generateAudioMain" className="text-sm cursor-pointer select-none">
+                      🔊 {hasNativeAudio(selectedModel) ? "Audio (always on)" : "Generate with audio"}
+                    </label>
                   </div>
                 )}
 

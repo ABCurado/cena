@@ -1,12 +1,11 @@
 "use client";
 
-import { Card, CardContent } from "@/components/ui/card";
 import { SortMode, SortToggle } from "@/components/SortToggle";
-import { VideoTagToggle } from "@/components/VideoTagToggle";
+import { VideoCard } from "@/components/VideoCard";
 import { useToast } from "@/hooks/use-toast";
-import { getModelInfo, VideoModel, VideoTag } from "@/lib/services/types";
+import { VideoTag } from "@/lib/services/types";
 import { useUser } from "@clerk/nextjs";
-import { Loader2, Trash2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 interface HistoryItem {
@@ -17,8 +16,9 @@ interface HistoryItem {
   prompt: string;
   video_url: string;
   r2_key: string;
-  model: VideoModel | "unknown";
+  model: string;
   tag: VideoTag;
+  has_audio: number;
   created_at: number;
   tagCounts: {
     selected: number;
@@ -42,7 +42,7 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
   const [offset, setOffset] = useState(0);
   const [deletingVideoId, setDeletingVideoId] = useState<number | null>(null);
   const [totalCount, setTotalCount] = useState<number | null>(null);
-  const [sortMode, setSortMode] = useState<SortMode>("emoji");
+  const [sortMode, setSortMode] = useState<SortMode>("time");
   const observerTarget = useRef<HTMLDivElement>(null);
   const isSortingRef = useRef(false); // Track when sort mode is changing
 
@@ -326,105 +326,36 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {items.map((item) => (
-          <Card key={item.id} className="overflow-hidden">
-            <CardContent className="p-0">
-              {/* Video */}
-              <div className="relative aspect-video bg-black">
-                <video
-                  controls
-                  className="w-full h-full object-contain"
-                  src={item.video_url}
-                  preload="metadata"
-                >
-                  Your browser does not support the video tag.
-                </video>
-              </div>
-
-              {/* User Info & Prompt */}
-              <div className="p-4 space-y-3">
-                {/* User & Model */}
-                <div className="flex items-center gap-3">
-                  {item.user_avatar ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={item.user_avatar}
-                      alt={item.username}
-                      className="w-8 h-8 rounded-full"
-                    />
-                  ) : (
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-white text-sm font-medium">
-                      {item.username[0]?.toUpperCase() || "?"}
-                    </div>
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">
-                      {item.username}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {formatDate(item.created_at)}
-                    </p>
-                  </div>
-                  {/* Model Badge */}
-                  {item.model !== "unknown" &&
-                    (() => {
-                      const modelInfo = getModelInfo(item.model as VideoModel);
-                      return modelInfo ? (
-                        <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-primary/10 text-primary">
-                          <span className="text-sm">{modelInfo.badge}</span>
-                          <span className="text-xs font-medium">
-                            {modelInfo.name}
-                          </span>
-                        </div>
-                      ) : null;
-                    })()}
-                </div>
-
-                {/* Video Tags and Admin Delete */}
-                <div className="flex items-center justify-between gap-2">
-                  <VideoTagToggle
-                    videoId={item.id}
-                    currentTag={item.tag}
-                    tagCounts={item.tagCounts}
-                    userVotedTags={item.userVotedTags}
-                    onTagUpdate={(newTag, tagCounts, userVotedTags) => {
-                      // Update local state immediately
-                      setItems((prev) =>
-                        prev.map((i) =>
-                          i.id === item.id
-                            ? { ...i, tag: newTag, tagCounts, userVotedTags }
-                            : i
-                        )
-                      );
-                      // If in emoji sort mode, re-sort based on new tag counts
-                      if (sortMode === "emoji") {
-                        // Small delay to let the server persist the vote before refetching
-                        setTimeout(() => {
-                          resortCurrentData();
-                        }, 300);
-                      }
-                    }}
-                  />
-                  {isAdmin && (
-                    <button
-                      onClick={() => handleDeleteVideo(item.id)}
-                      disabled={deletingVideoId === item.id}
-                      className="p-2 text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50"
-                      title="Delete video permanently (Admin)"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  )}
-                </div>
-
-                {/* Prompt */}
-                <div className="max-h-[4.5rem] overflow-y-auto">
-                  <p className="text-sm text-muted-foreground select-text whitespace-pre-wrap">
-                    {item.prompt}
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+          <VideoCard
+            key={item.id}
+            video={{
+              ...item,
+              workspace_id: null,
+              scene_id: null,
+            }}
+            onTagUpdate={(newTag, tagCounts, userVotedTags) => {
+              // Update local state immediately
+              setItems((prev) =>
+                prev.map((i) =>
+                  i.id === item.id
+                    ? { ...i, tag: newTag, tagCounts, userVotedTags }
+                    : i
+                )
+              );
+              // If in emoji sort mode, re-sort based on new tag counts
+              if (sortMode === "emoji") {
+                // Small delay to let the server persist the vote before refetching
+                setTimeout(() => {
+                  resortCurrentData();
+                }, 300);
+              }
+            }}
+            onDelete={() => handleDeleteVideo(item.id)}
+            isDeleting={deletingVideoId === item.id}
+            deleteTitle="Delete video permanently (Admin)"
+            showDeleteButton={isAdmin}
+            formatDate={formatDate}
+          />
         ))}
       </div>
 

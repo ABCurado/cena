@@ -58,6 +58,7 @@ export async function GET(request: NextRequest) {
       vh.r2_key,
       vh.model,
       vh.tag,
+      vh.has_audio,
       vh.created_at
     `;
 

@@ -239,8 +239,9 @@ async function processVideoTask(
         model,
         workspace_id,
         scene_id,
+        has_audio,
         created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(
         userId,
@@ -252,6 +253,7 @@ async function processVideoTask(
         result.model,
         workspaceId || null,
         sceneId || null,
+        generateAudio ? 1 : 0,
         Date.now()
       )
       .run();
