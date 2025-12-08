@@ -467,18 +467,6 @@ export function UploadModal({
                     </span>
                   )}
                 </p>
-                {/* Audio detection indicator for videos */}
-                {fileType === "video" && (
-                  <p className="text-xs mt-1">
-                    {detectingAudio ? (
-                      <span className="text-muted-foreground">🔍 Detecting audio...</span>
-                    ) : detectedAudio === true ? (
-                      <span className="text-emerald-600 dark:text-emerald-400">🔊 Audio detected</span>
-                    ) : detectedAudio === false ? (
-                      <span className="text-muted-foreground">🔇 No audio detected</span>
-                    ) : null}
-                  </p>
-                )}
               </div>
             )}
             {uploading && uploadProgress > 0 && (

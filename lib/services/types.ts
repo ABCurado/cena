@@ -171,7 +171,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     fps: 30,
     preferred: true,
     supportsStyleReferences: false,
-    supportsAudioGeneration: false,
+    supportsAudioGeneration: true,
     supportsFrameImages: false,
   },
   {
@@ -187,7 +187,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     durationOptions: [4, 8, 12],
     fps: 30,
     supportsStyleReferences: false,
-    supportsAudioGeneration: false,
+    supportsAudioGeneration: true,
     supportsFrameImages: false,
   },
   // Wan models

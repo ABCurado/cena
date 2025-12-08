@@ -86,14 +86,8 @@ export function VideoCard({
                 </p>
               </div>
             </div>
-            {/* Audio & Model badges */}
+            {/* Model badge */}
             <div className="flex items-center gap-1.5 shrink-0">
-              <span 
-                className="text-xs bg-secondary px-1.5 py-1 rounded" 
-                title={video.has_audio === 1 ? "Has audio" : "No audio"}
-              >
-                {video.has_audio === 1 ? "🔊" : "🔇"}
-              </span>
               {video.model === "uploaded" ? (
                 <span className="inline-flex items-center gap-1 bg-blue-100 dark:bg-blue-900 text-blue-900 dark:text-blue-100 px-2 py-1 rounded text-xs">
                   📤 Uploaded
