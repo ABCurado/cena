@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+import { detectVideoAudio } from "@/lib/utils/detectVideoAudio";
 import { useState, useEffect, useMemo } from "react";
 
 export type FileType = "video" | "image" | "audio";
@@ -63,6 +64,8 @@ export function UploadModal({
   const [nameValue, setNameValue] = useState("");
   const [descriptionValue, setDescriptionValue] = useState("");
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [detectedAudio, setDetectedAudio] = useState<boolean | null>(null);
+  const [detectingAudio, setDetectingAudio] = useState(false);
 
   // Get available types from the types prop
   const availableTypes = useMemo(() => {
@@ -99,6 +102,8 @@ export function UploadModal({
       setUploadProgress(0);
       setUploading(false);
       setSelectedType(null);
+      setDetectedAudio(null);
+      setDetectingAudio(false);
     }
   }, [isOpen]);
 
@@ -137,7 +142,7 @@ export function UploadModal({
     return fileType === "video" && file.size > MULTIPART_THRESHOLD && endpoints?.multipart;
   };
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -152,12 +157,29 @@ export function UploadModal({
     }
 
     setSelectedFile(file);
+    setDetectedAudio(null);
+
+    // Detect audio for video files
+    if (fileType === "video") {
+      setDetectingAudio(true);
+      try {
+        const hasAudio = await detectVideoAudio(file);
+        setDetectedAudio(hasAudio);
+      } catch (error) {
+        console.warn("Audio detection failed:", error);
+        setDetectedAudio(false);
+      } finally {
+        setDetectingAudio(false);
+      }
+    }
   };
 
   // Clear selected file when type changes
   const handleTypeChange = (newType: FileType) => {
     setSelectedType(newType);
     setSelectedFile(null);
+    setDetectedAudio(null);
+    setDetectingAudio(false);
   };
 
   // Multipart upload for large files
@@ -239,6 +261,7 @@ export function UploadModal({
         name: nameValue || undefined,
         description: descriptionValue || "Uploaded file",
         contentType: file.type,
+        hasAudio: detectedAudio === true,
       }),
     });
 
@@ -269,6 +292,10 @@ export function UploadModal({
     formData.append("type", fileType || "video");
     if (nameValue) formData.append("name", nameValue);
     formData.append("description", descriptionValue || "Uploaded file");
+    // Include audio detection result for videos
+    if (fileType === "video") {
+      formData.append("hasAudio", detectedAudio === true ? "1" : "0");
+    }
 
     setUploadProgress(30);
 

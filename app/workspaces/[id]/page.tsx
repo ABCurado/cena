@@ -646,6 +646,23 @@ export default function WorkspaceDetailPage() {
                   </div>
                 </div>
 
+                {/* Audio Toggle - compact checkbox for models that support audio */}
+                {supportsAudioGeneration(selectedModel) && (
+                  <div className="flex items-center gap-2 mb-4">
+                    <input
+                      type="checkbox"
+                      id="generateAudioMain"
+                      checked={generateAudio}
+                      onChange={(e) => setGenerateAudio(e.target.checked)}
+                      disabled={isGenerating || hasNativeAudio(selectedModel)}
+                      className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                    />
+                    <label htmlFor="generateAudioMain" className="text-sm cursor-pointer select-none">
+                      🔊 {hasNativeAudio(selectedModel) ? "Audio (always on)" : "Generate with audio"}
+                    </label>
+                  </div>
+                )}
+
                 {/* Advanced Options Collapsible Section */}
                 <div className="space-y-2 mb-4">
                   <button
@@ -717,30 +734,6 @@ export default function WorkspaceDetailPage() {
                           </Select>
                         </div>
                       </div>
-
-                      {/* Audio Generation Toggle */}
-                      {supportsAudioGeneration(selectedModel) && (
-                        <div className="space-y-2">
-                          <div className="flex items-center gap-2">
-                            <input
-                              type="checkbox"
-                              id="generateAudio"
-                              checked={generateAudio}
-                              onChange={(e) => setGenerateAudio(e.target.checked)}
-                              disabled={isGenerating || hasNativeAudio(selectedModel)}
-                              className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
-                            />
-                            <label htmlFor="generateAudio" className="text-sm font-medium">
-                              Generate Audio
-                            </label>
-                          </div>
-                          {hasNativeAudio(selectedModel) && (
-                            <p className="text-xs text-muted-foreground">
-                              This model generates audio by default
-                            </p>
-                          )}
-                        </div>
-                      )}
                     </div>
                   )}
                 </div>

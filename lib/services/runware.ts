@@ -495,25 +495,25 @@ export async function generateRunwareVideo(
       };
     }
 
-    // Add provider settings for audio generation if requested
-    if (generateAudio) {
-      // Add provider settings for Veo 3.1 models
-      if (isVeo31Model(model)) {
-        requestBody.providerSettings = {
-          google: {
-            generateAudio: true,
-          },
-        };
-      }
+    // Add provider settings for audio generation
+    // Explicitly set generateAudio for models that support it to ensure consistent behavior
+    if (isVeo31Model(model)) {
+      requestBody.providerSettings = {
+        ...requestBody.providerSettings,
+        google: {
+          generateAudio: generateAudio,
+        },
+      };
+    }
 
-      // Add provider settings for LTX models
-      if (model === "ltx-2-fast" || model === "ltx-2-pro") {
-        requestBody.providerSettings = {
-          lightricks: {
-            generateAudio: true,
-          },
-        };
-      }
+    // Add provider settings for LTX models
+    if (model === "ltx-2-fast" || model === "ltx-2-pro") {
+      requestBody.providerSettings = {
+        ...requestBody.providerSettings,
+        lightricks: {
+          generateAudio: generateAudio,
+        },
+      };
     }
 
     // Add provider settings for ByteDance (Seedance) models

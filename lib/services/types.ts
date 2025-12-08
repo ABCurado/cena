@@ -171,7 +171,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     fps: 30,
     preferred: true,
     supportsStyleReferences: false,
-    supportsAudioGeneration: false,
+    supportsAudioGeneration: true,
     supportsFrameImages: false,
   },
   {
@@ -187,7 +187,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     durationOptions: [4, 8, 12],
     fps: 30,
     supportsStyleReferences: false,
-    supportsAudioGeneration: false,
+    supportsAudioGeneration: true,
     supportsFrameImages: false,
   },
   // Wan models
@@ -612,6 +612,7 @@ export interface VideoRecord {
   workspace_id: number | null;
   scene_id: number | null;
   tag: VideoTag;
+  has_audio: number; // 1 if video has audio, 0 otherwise
   created_at: number;
   tagCounts: {
     selected: number;

@@ -77,6 +77,7 @@ export async function POST(
     const videoFile = formData.get("video") as File | null;
     const description =
       (formData.get("description") as string) || "Uploaded video";
+    const hasAudio = formData.get("hasAudio") === "1" ? 1 : 0;
 
     if (!videoFile) {
       return NextResponse.json(
@@ -142,8 +143,9 @@ export async function POST(
           model,
           workspace_id,
           scene_id,
+          has_audio,
           created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, 'uploaded', ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, 'uploaded', ?, ?, ?, ?)`
       )
       .bind(
         userId,
@@ -154,6 +156,7 @@ export async function POST(
         uploadResult.key,
         workspaceId,
         sceneIdNum,
+        hasAudio,
         now
       )
       .run();
