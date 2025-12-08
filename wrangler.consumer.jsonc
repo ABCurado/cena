@@ -3,7 +3,7 @@
   "name": "cena-video-processor",
   "main": "workers/video-processor.ts",
   // Get your account ID from: https://dash.cloudflare.com/ (right sidebar)
-  "account_id": "YOUR_CLOUDFLARE_ACCOUNT_ID",
+  "account_id": "7fa405517686bca61471b3c57f0012bd",
   "compatibility_date": "2025-03-25",
   "compatibility_flags": ["nodejs_compat"],
   // R2 bucket for storing generated videos (must match main worker)
@@ -20,8 +20,7 @@
     {
       "binding": "DB",
       "database_name": "cena-history",
-      "database_id": "YOUR_D1_DATABASE_ID",
-      "preview_database_id": "YOUR_D1_DATABASE_ID"
+      "database_id": "b19e016c-4807-450e-81e1-14c2a7078e3c"
     }
   ],
   // Queue configuration for consuming video generation tasks
