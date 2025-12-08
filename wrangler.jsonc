@@ -1,7 +1,9 @@
 {
+  // OpenNext configuration for the main Cena application worker
   "main": ".open-next/worker.js",
   "name": "cena",
-  "account_id": "7fa405517686bca61471b3c57f0012bd",
+  // Get your account ID from: https://dash.cloudflare.com/ (right sidebar)
+  "account_id": "YOUR_CLOUDFLARE_ACCOUNT_ID",
   "compatibility_date": "2025-03-25",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
@@ -10,12 +12,17 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
+  // R2 bucket for storing generated videos
+  // Create with: npx wrangler r2 bucket create cena-videos
   "r2_buckets": [
     {
       "binding": "R2_BUCKET",
       "bucket_name": "cena-videos"
     }
   ],
+  // D1 database for video history
+  // Create with: npx wrangler d1 create cena-history
+  // Then copy the database_id from the output
   "d1_databases": [
     {
       "binding": "DB",
@@ -24,6 +31,8 @@
       "migrations_dir": "database/migrations"
     }
   ],
+  // Queue for asynchronous video processing
+  // Created automatically on first deploy
   "queues": {
     "producers": [
       {
@@ -32,15 +41,18 @@
       }
     ]
   },
-  "routes": [
-    {
-      "pattern": "trycena.studio",
-      "custom_domain": true
-    }
-  ],
+  // Optional: Add your custom domain routes here
+  // Example:
+  // "routes": [
+  //   {
+  //     "pattern": "yourdomain.com",
+  //     "custom_domain": true
+  //   }
+  // ],
   "observability": {
     "logs": {
       "enabled": true
     }
   }
 }
+

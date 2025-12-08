@@ -14,11 +14,12 @@ export async function GET(request: NextRequest) {
     // Get current user (may be null if not authenticated)
     const { userId } = await auth();
 
-    // Get pagination parameters from URL
+    // Get pagination and sorting parameters from URL
     const { searchParams } = new URL(request.url);
     const countOnly = searchParams.get("count") === "true";
     const limit = parseInt(searchParams.get("limit") || "30");
     const offset = parseInt(searchParams.get("offset") || "0");
+    const sortBy = searchParams.get("sortBy") || "emoji"; // "time" or "emoji"
 
     // If count-only request, return total count of non-deleted videos
     if (countOnly) {
@@ -40,39 +41,48 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // Fetch history from D1 with time+reactions decay algorithm
+    // Fetch history from D1
     // Exclude uploaded videos (model='uploaded') - they are private to workspaces
-    // Score formula: reaction_score - (age_hours / 24) to balance freshness and quality
-    // Reaction weights: Diamond=5, Eyes=3, Laugh=2, Trash=-10
+    // sortBy=emoji: Use time+reactions decay algorithm
+    //   Score formula: reaction_score - (age_days) to balance freshness and quality
+    //   Reaction weights: Diamond=5, Eyes=3, Laugh=2, Trash=-10
+    // sortBy=time: Pure chronological order (most recent first)
+
+    const baseColumns = `
+      vh.id,
+      vh.user_id,
+      vh.username,
+      vh.user_avatar,
+      vh.prompt,
+      vh.video_url,
+      vh.r2_key,
+      vh.model,
+      vh.tag,
+      vh.created_at
+    `;
+
+    const query =
+      sortBy === "time"
+        ? `SELECT ${baseColumns}
+           FROM video_history vh
+           WHERE vh.model != 'uploaded'
+           ORDER BY vh.created_at DESC
+           LIMIT ? OFFSET ?`
+        : `SELECT ${baseColumns}
+           FROM video_history vh
+           LEFT JOIN video_tag_votes vtv ON vtv.video_id = vh.id
+           WHERE vh.model != 'uploaded'
+           GROUP BY vh.id
+           ORDER BY (
+             COALESCE(SUM(CASE WHEN vtv.tag = 'selected' THEN 5 ELSE 0 END), 0) +
+             COALESCE(SUM(CASE WHEN vtv.tag = 'funny' THEN 3 ELSE 0 END), 0) +
+             COALESCE(SUM(CASE WHEN vtv.tag = 'best' THEN 2 ELSE 0 END), 0) +
+             COALESCE(SUM(CASE WHEN vtv.tag = 'trash' THEN -10 ELSE 0 END), 0)
+           ) - ((CAST(strftime('%s', 'now') AS REAL) - (vh.created_at / 1000.0)) / 86400.0) DESC
+           LIMIT ? OFFSET ?`;
+
     const { results } = await db
-      .prepare(
-        `SELECT 
-          vh.id,
-          vh.user_id,
-          vh.username,
-          vh.user_avatar,
-          vh.prompt,
-          vh.video_url,
-          vh.r2_key,
-          vh.model,
-          vh.tag,
-          vh.created_at,
-          (
-            COALESCE(SUM(CASE WHEN vtv.tag = 'selected' THEN 5 ELSE 0 END), 0) +
-            COALESCE(SUM(CASE WHEN vtv.tag = 'funny' THEN 3 ELSE 0 END), 0) +
-            COALESCE(SUM(CASE WHEN vtv.tag = 'best' THEN 2 ELSE 0 END), 0) +
-            COALESCE(SUM(CASE WHEN vtv.tag = 'trash' THEN -10 ELSE 0 END), 0)
-          ) - 
-          (
-            (CAST(strftime('%s', 'now') AS REAL) - (vh.created_at / 1000.0)) / 86400.0
-          ) AS decay_score
-        FROM video_history vh
-        LEFT JOIN video_tag_votes vtv ON vtv.video_id = vh.id
-        WHERE vh.model != 'uploaded'
-        GROUP BY vh.id
-        ORDER BY decay_score DESC
-        LIMIT ? OFFSET ?`
-      )
+      .prepare(query)
       .bind(limit, offset)
       .all();
 

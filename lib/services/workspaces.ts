@@ -79,7 +79,8 @@ export async function getWorkspace(
   workspaceId: number,
   sceneId?: number,
   userId?: string | null,
-  organizationId?: string | null
+  organizationId?: string | null,
+  sortBy: "time" | "emoji" = "emoji"
 ): Promise<WorkspaceWithDetails | null> {
   try {
     // Get workspace
@@ -154,22 +155,30 @@ export async function getWorkspace(
       .all();
 
     // Get videos filtered by scene if sceneId is provided
+    // sortBy=time: Pure chronological order (most recent first)
+    // sortBy=emoji: Sort by reaction priority (diamond → eyes → laugh → nothing → trash)
     let videosResult;
+    
+    const timeOrderSql = `ORDER BY vh.created_at DESC`;
+    const emojiOrderSql = `ORDER BY 
+      CASE 
+        WHEN EXISTS (SELECT 1 FROM video_tag_votes WHERE video_id = vh.id AND tag = 'selected') THEN 1  -- Diamond
+        WHEN EXISTS (SELECT 1 FROM video_tag_votes WHERE video_id = vh.id AND tag = 'funny') THEN 2     -- Eyes
+        WHEN EXISTS (SELECT 1 FROM video_tag_votes WHERE video_id = vh.id AND tag = 'best') THEN 3      -- Laugh
+        WHEN EXISTS (SELECT 1 FROM video_tag_votes WHERE video_id = vh.id AND tag = 'trash') THEN 5     -- Trash
+        ELSE 4                                                                                            -- Nothing
+      END ASC,
+      vh.created_at DESC`;
+    
+    const orderBy = sortBy === "time" ? timeOrderSql : emojiOrderSql;
+    
     if (sceneId) {
       videosResult = await db
         .prepare(
           `SELECT DISTINCT vh.*
           FROM video_history vh
           WHERE vh.workspace_id = ? AND vh.scene_id = ?
-          ORDER BY 
-            CASE 
-              WHEN EXISTS (SELECT 1 FROM video_tag_votes WHERE video_id = vh.id AND tag = 'selected') THEN 1  -- Diamond
-              WHEN EXISTS (SELECT 1 FROM video_tag_votes WHERE video_id = vh.id AND tag = 'funny') THEN 2     -- Eyes
-              WHEN EXISTS (SELECT 1 FROM video_tag_votes WHERE video_id = vh.id AND tag = 'best') THEN 3      -- Laugh
-              WHEN EXISTS (SELECT 1 FROM video_tag_votes WHERE video_id = vh.id AND tag = 'trash') THEN 5     -- Trash
-              ELSE 4                                                                                            -- Nothing
-            END ASC,
-            vh.created_at DESC`
+          ${orderBy}`
         )
         .bind(workspaceId, sceneId)
         .all();
@@ -180,15 +189,7 @@ export async function getWorkspace(
           `SELECT DISTINCT vh.*
           FROM video_history vh
           WHERE vh.workspace_id = ?
-          ORDER BY 
-            CASE 
-              WHEN EXISTS (SELECT 1 FROM video_tag_votes WHERE video_id = vh.id AND tag = 'selected') THEN 1  -- Diamond
-              WHEN EXISTS (SELECT 1 FROM video_tag_votes WHERE video_id = vh.id AND tag = 'funny') THEN 2     -- Eyes
-              WHEN EXISTS (SELECT 1 FROM video_tag_votes WHERE video_id = vh.id AND tag = 'best') THEN 3      -- Laugh
-              WHEN EXISTS (SELECT 1 FROM video_tag_votes WHERE video_id = vh.id AND tag = 'trash') THEN 5     -- Trash
-              ELSE 4                                                                                            -- Nothing
-            END ASC,
-            vh.created_at DESC`
+          ${orderBy}`
         )
         .bind(workspaceId)
         .all();
