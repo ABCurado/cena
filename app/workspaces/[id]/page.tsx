@@ -18,7 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { VideoUploadModal } from "@/components/VideoUploadModal";
+import { UploadModal, FileType, UploadTypeConfig } from "@/components/UploadModal";
 import { WorkspaceVideoHistory } from "@/components/WorkspaceVideoHistory";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -36,7 +36,7 @@ import {
 } from "@/lib/services/types";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 export default function WorkspaceDetailPage() {
   const params = useParams<{ id: string }>();
@@ -114,6 +114,26 @@ export default function WorkspaceDetailPage() {
   useEffect(() => {
     fetchWorkspace();
   }, [fetchWorkspace]);
+
+  // Upload types configuration for the video modal
+  const videoUploadTypes = useMemo<Partial<Record<FileType, UploadTypeConfig>> | null>(
+    () =>
+      currentSceneId
+        ? {
+            video: {
+              endpoints: {
+                direct: `/api/workspaces/${workspaceId}/scenes/${currentSceneId}/videos/upload`,
+                multipart: {
+                  initiate: `/api/workspaces/${workspaceId}/scenes/${currentSceneId}/videos/upload/initiate`,
+                  part: `/api/workspaces/${workspaceId}/scenes/${currentSceneId}/videos/upload/part`,
+                  complete: `/api/workspaces/${workspaceId}/scenes/${currentSceneId}/videos/upload/complete`,
+                },
+              },
+            },
+          }
+        : null,
+    [workspaceId, currentSceneId]
+  );
 
   const handleTemplateSelect = (template: PromptTemplate) => {
     // Add template to selected list if not already selected
@@ -844,13 +864,22 @@ export default function WorkspaceDetailPage() {
       </div>
 
       {/* Video Upload Modal */}
-      <VideoUploadModal
-        isOpen={isUploadModalOpen}
-        onClose={() => setIsUploadModalOpen(false)}
-        workspaceId={workspaceId}
-        sceneId={currentSceneId}
-        onUploadSuccess={fetchWorkspace}
-      />
+      {videoUploadTypes && (
+        <UploadModal
+          isOpen={isUploadModalOpen}
+          onClose={() => setIsUploadModalOpen(false)}
+          types={videoUploadTypes}
+          onUploadSuccess={fetchWorkspace}
+          description="Upload videos generated elsewhere to this scene. Files are private to your workspace."
+          showNameField={false}
+          infoBox={{
+            icon: "ℹ️",
+            title: "Note:",
+            text: "Uploaded videos remain private to your workspace and won't appear on the public homepage feed.",
+            color: "blue",
+          }}
+        />
+      )}
     </div>
   );
 }

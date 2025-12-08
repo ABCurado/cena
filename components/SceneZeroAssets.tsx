@@ -1,11 +1,11 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { UploadModal, FileType, UploadTypeConfig } from "@/components/UploadModal";
 import { useToast } from "@/hooks/use-toast";
 import type { SceneAsset } from "@/lib/services/types";
 import Image from "next/image";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 interface SceneZeroAssetsProps {
   workspaceId: number;
@@ -18,11 +18,7 @@ export function SceneZeroAssets({
 }: SceneZeroAssetsProps) {
   const { toast } = useToast();
   const [assets, setAssets] = useState<SceneAsset[]>([]);
-  const [isUploading, setIsUploading] = useState(false);
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [type, setType] = useState<"video" | "image" | "audio">("video");
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
 
   const load = useCallback(async () => {
     const res = await fetch(
@@ -36,44 +32,39 @@ export function SceneZeroAssets({
     if (data.success && Array.isArray(data.data)) setAssets(data.data);
   }, [workspaceId, sceneId]);
 
+  // Upload types configuration with endpoints for each type
+  const uploadTypes = useMemo<Partial<Record<FileType, UploadTypeConfig>>>(
+    () => ({
+      video: {
+        label: "Video",
+        endpoints: {
+          direct: `/api/workspaces/${workspaceId}/scenes/${sceneId}/assets/upload`,
+          multipart: {
+            initiate: `/api/workspaces/${workspaceId}/scenes/${sceneId}/assets/upload/initiate`,
+            part: `/api/workspaces/${workspaceId}/scenes/${sceneId}/assets/upload/part`,
+            complete: `/api/workspaces/${workspaceId}/scenes/${sceneId}/assets/upload/complete`,
+          },
+        },
+      },
+      image: {
+        label: "Image",
+        endpoints: {
+          direct: `/api/workspaces/${workspaceId}/scenes/${sceneId}/assets/upload`,
+        },
+      },
+      audio: {
+        label: "Audio",
+        endpoints: {
+          direct: `/api/workspaces/${workspaceId}/scenes/${sceneId}/assets/upload`,
+        },
+      },
+    }),
+    [workspaceId, sceneId]
+  );
+
   useEffect(() => {
     load();
   }, [load]);
-
-  async function onUpload(file: File | null) {
-    if (!file) return;
-    setIsUploading(true);
-    try {
-      const form = new FormData();
-      form.append("type", type);
-      form.append("file", file);
-      if (name) form.append("name", name);
-      if (description) form.append("description", description);
-
-      const res = await fetch(
-        `/api/workspaces/${workspaceId}/scenes/${sceneId}/assets/upload`,
-        { method: "POST", body: form }
-      );
-      const data = (await res.json()) as {
-        success: boolean;
-        data?: SceneAsset;
-        error?: string;
-      };
-      if (!data.success) throw new Error(data.error || "Upload failed");
-      toast({ title: "Uploaded", description: `${type} added to Scene 0` });
-      setName("");
-      setDescription("");
-      await load();
-    } catch (e) {
-      toast({
-        title: "Error",
-        description: e instanceof Error ? e.message : "Upload failed",
-        variant: "destructive",
-      });
-    } finally {
-      setIsUploading(false);
-    }
-  }
 
   async function onDelete(assetId: number) {
     if (!confirm("Delete this asset?")) return;
@@ -150,69 +141,27 @@ export function SceneZeroAssets({
               your film.
             </p>
           </div>
-          <div className="flex items-end gap-3">
-            <div>
-              <label className="text-xs text-muted-foreground">
-                Asset type
-              </label>
-              <select
-                value={type}
-                onChange={(e) => setType(e.target.value as any)}
-                className="h-9 px-3 border rounded-md bg-background"
-              >
-                <option value="video">Video</option>
-                <option value="image">Image</option>
-                <option value="audio">Audio</option>
-              </select>
-            </div>
-            <div className="min-w-[180px]">
-              <label className="text-xs text-muted-foreground">Name</label>
-              <Input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Optional"
-              />
-            </div>
-            <div className="min-w-[220px]">
-              <label className="text-xs text-muted-foreground">
-                Description
-              </label>
-              <Input
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Optional"
-              />
-            </div>
-            <div className="pt-[18px]">
-              <input
-                ref={fileInputRef}
-                type="file"
-                disabled={isUploading}
-                onChange={(e) => onUpload(e.target.files?.[0] || null)}
-                className="hidden"
-                accept={
-                  type === "video"
-                    ? "video/*"
-                    : type === "image"
-                    ? "image/*"
-                    : "audio/*"
-                }
-              />
-              <Button
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isUploading}
-              >
-                {isUploading ? "Uploading..." : "Upload"}
-              </Button>
-            </div>
-            <Button
-              disabled={isUploading}
-              onClick={() => load()}
-              variant="outline"
+          <Button
+            onClick={() => setIsUploadModalOpen(true)}
+            className="flex items-center gap-2"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             >
-              Refresh
-            </Button>
-          </div>
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            Upload Asset
+          </Button>
         </div>
         <div className="text-xs text-muted-foreground mt-2">
           Generation is disabled in Scene 0.
@@ -234,7 +183,7 @@ export function SceneZeroAssets({
           </div>
           {grouped[t].length === 0 ? (
             <div className="border rounded-lg p-6 text-sm text-muted-foreground text-center">
-              No {t} yet. Set type above and upload to add {t}.
+              No {t} yet. Click &quot;Upload Asset&quot; to add {t}.
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -320,6 +269,22 @@ export function SceneZeroAssets({
           Tip: Start with a short 3–5s intro clip and a subtle BGM loop.
         </div>
       )}
+
+      {/* Asset Upload Modal */}
+      <UploadModal
+        isOpen={isUploadModalOpen}
+        onClose={() => setIsUploadModalOpen(false)}
+        types={uploadTypes}
+        onUploadSuccess={load}
+        title="Upload Asset"
+        description="Upload an intro video, branding images, or background audio to Scene 0. These assets are used for your film's intro section."
+        infoBox={{
+          icon: "🎬",
+          title: "Scene 0 Assets:",
+          text: "These assets are used for your film's intro section and won't appear in the regular video feed.",
+          color: "amber",
+        }}
+      />
     </div>
   );
 }
