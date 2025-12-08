@@ -4,6 +4,7 @@ import { ImageLibrary } from "@/components/ImageLibrary";
 import { PromptTemplateList } from "@/components/PromptTemplateList";
 import { SceneSelector } from "@/components/SceneSelector";
 import { SceneZeroAssets } from "@/components/SceneZeroAssets";
+import { SortMode, SortToggle } from "@/components/SortToggle";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -18,7 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { VideoUploadModal } from "@/components/VideoUploadModal";
+import { UploadModal, FileType, UploadTypeConfig } from "@/components/UploadModal";
 import { WorkspaceVideoHistory } from "@/components/WorkspaceVideoHistory";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -36,7 +37,7 @@ import {
 } from "@/lib/services/types";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 export default function WorkspaceDetailPage() {
   const params = useParams<{ id: string }>();
@@ -69,15 +70,20 @@ export default function WorkspaceDetailPage() {
   // Video upload modal state
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
 
+  // Video sort mode
+  const [videoSortMode, setVideoSortMode] = useState<SortMode>("emoji");
+
   // Derive selectedImages from imagePurposes for backwards compatibility
   const selectedImages = Array.from(imagePurposes.keys());
 
   const fetchWorkspace = useCallback(async () => {
     try {
-      // Build URL with optional scene filter
-      const url = currentSceneId
-        ? `/api/workspaces/${workspaceId}?sceneId=${currentSceneId}`
-        : `/api/workspaces/${workspaceId}`;
+      // Build URL with optional scene filter and sort mode
+      const params = new URLSearchParams();
+      if (currentSceneId) params.set("sceneId", currentSceneId.toString());
+      params.set("sortBy", videoSortMode);
+      
+      const url = `/api/workspaces/${workspaceId}?${params.toString()}`;
 
       const response = await fetch(url);
       const data = (await response.json()) as {
@@ -109,11 +115,31 @@ export default function WorkspaceDetailPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [workspaceId, currentSceneId, toast]);
+  }, [workspaceId, currentSceneId, videoSortMode, toast]);
 
   useEffect(() => {
     fetchWorkspace();
   }, [fetchWorkspace]);
+
+  // Upload types configuration for the video modal
+  const videoUploadTypes = useMemo<Partial<Record<FileType, UploadTypeConfig>> | null>(
+    () =>
+      currentSceneId
+        ? {
+            video: {
+              endpoints: {
+                direct: `/api/workspaces/${workspaceId}/scenes/${currentSceneId}/videos/upload`,
+                multipart: {
+                  initiate: `/api/workspaces/${workspaceId}/scenes/${currentSceneId}/videos/upload/initiate`,
+                  part: `/api/workspaces/${workspaceId}/scenes/${currentSceneId}/videos/upload/part`,
+                  complete: `/api/workspaces/${workspaceId}/scenes/${currentSceneId}/videos/upload/complete`,
+                },
+              },
+            },
+          }
+        : null,
+    [workspaceId, currentSceneId]
+  );
 
   const handleTemplateSelect = (template: PromptTemplate) => {
     // Add template to selected list if not already selected
@@ -338,7 +364,7 @@ export default function WorkspaceDetailPage() {
           description:
             actualCount > 1
               ? `Your ${actualCount} videos are being generated.`
-              : "Video generated successfully!",
+              : "Your video is being generated. You can continue creating more videos.",
         });
       }
 
@@ -808,31 +834,34 @@ export default function WorkspaceDetailPage() {
 
               {/* Videos */}
               <div>
-                <div className="flex items-center justify-between mb-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
                   <h2 className="text-2xl font-bold">Videos</h2>
-                  <Button
-                    onClick={() => setIsUploadModalOpen(true)}
-                    variant="outline"
-                    disabled={!currentSceneId}
-                    className="flex items-center gap-2"
-                  >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
+                  <div className="flex items-center gap-3">
+                    <SortToggle value={videoSortMode} onChange={setVideoSortMode} />
+                    <Button
+                      onClick={() => setIsUploadModalOpen(true)}
+                      variant="outline"
+                      disabled={!currentSceneId}
+                      className="flex items-center gap-2"
                     >
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                      <polyline points="17 8 12 3 7 8"></polyline>
-                      <line x1="12" y1="3" x2="12" y2="15"></line>
-                    </svg>
-                    Upload Video
-                  </Button>
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="17 8 12 3 7 8"></polyline>
+                        <line x1="12" y1="3" x2="12" y2="15"></line>
+                      </svg>
+                      Upload Video
+                    </Button>
+                  </div>
                 </div>
                 <WorkspaceVideoHistory
                   videos={workspace.videos}
@@ -846,13 +875,22 @@ export default function WorkspaceDetailPage() {
       </div>
 
       {/* Video Upload Modal */}
-      <VideoUploadModal
-        isOpen={isUploadModalOpen}
-        onClose={() => setIsUploadModalOpen(false)}
-        workspaceId={workspaceId}
-        sceneId={currentSceneId}
-        onUploadSuccess={fetchWorkspace}
-      />
+      {videoUploadTypes && (
+        <UploadModal
+          isOpen={isUploadModalOpen}
+          onClose={() => setIsUploadModalOpen(false)}
+          types={videoUploadTypes}
+          onUploadSuccess={fetchWorkspace}
+          description="Upload videos generated elsewhere to this scene. Files are private to your workspace."
+          showNameField={false}
+          infoBox={{
+            icon: "ℹ️",
+            title: "Note:",
+            text: "Uploaded videos remain private to your workspace and won't appear on the public homepage feed.",
+            color: "blue",
+          }}
+        />
+      )}
     </div>
   );
 }

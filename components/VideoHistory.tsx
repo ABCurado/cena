@@ -1,6 +1,7 @@
 "use client";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { SortMode, SortToggle } from "@/components/SortToggle";
 import { VideoTagToggle } from "@/components/VideoTagToggle";
 import { useToast } from "@/hooks/use-toast";
 import { getModelInfo, VideoModel, VideoTag } from "@/lib/services/types";
@@ -41,7 +42,9 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
   const [offset, setOffset] = useState(0);
   const [deletingVideoId, setDeletingVideoId] = useState<number | null>(null);
   const [totalCount, setTotalCount] = useState<number | null>(null);
+  const [sortMode, setSortMode] = useState<SortMode>("emoji");
   const observerTarget = useRef<HTMLDivElement>(null);
+  const isSortingRef = useRef(false); // Track when sort mode is changing
 
   // Check if user is admin
   const isAdmin = user?.publicMetadata?.admin === true;
@@ -53,7 +56,7 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
     try {
       // First load: 10 videos, subsequent loads: 30 videos
       const limit = offset === 0 ? 10 : 30;
-      const response = await fetch(`/api/history?limit=${limit}&offset=${offset}`);
+      const response = await fetch(`/api/history?limit=${limit}&offset=${offset}&sortBy=${sortMode}`);
       const data = (await response.json()) as {
         success: boolean;
         data: HistoryItem[];
@@ -77,7 +80,7 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
     } finally {
       setLoading(false);
     }
-  }, [loading, hasMore, offset]);
+  }, [loading, hasMore, offset, sortMode]);
 
   const refreshData = useCallback(async () => {
     if (loading) return;
@@ -92,7 +95,7 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
     try {
       // Load from the beginning
       const limit = 10;
-      const response = await fetch(`/api/history?limit=${limit}&offset=0`);
+      const response = await fetch(`/api/history?limit=${limit}&offset=0&sortBy=${sortMode}`);
       const data = (await response.json()) as {
         success: boolean;
         data: HistoryItem[];
@@ -109,12 +112,14 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
     } finally {
       setLoading(false);
     }
-  }, [loading]);
+  }, [loading, sortMode]);
 
   // Intersection Observer for infinite scroll
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
+        // Don't trigger during sort mode transitions
+        if (isSortingRef.current) return;
         if (entries[0].isIntersecting && hasMore && !loading) {
           loadMore();
         }
@@ -166,6 +171,72 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshTrigger]);
+
+  // Handle sort mode change - reset and reload directly
+  const handleSortModeChange = useCallback(async (newMode: SortMode) => {
+    if (newMode === sortMode || loading) return;
+    
+    // Block IntersectionObserver during sort transition
+    isSortingRef.current = true;
+    
+    // Update sort mode state and mark as loading
+    // DON'T clear items yet - this prevents layout shift that causes page reload
+    setSortMode(newMode);
+    setLoading(true);
+    
+    // Fetch directly with new sort mode (avoids closure issues)
+    try {
+      const response = await fetch(`/api/history?limit=10&offset=0&sortBy=${newMode}`);
+      const data = (await response.json()) as {
+        success: boolean;
+        data: HistoryItem[];
+        pagination: { limit: number; offset: number; hasMore: boolean };
+      };
+
+      if (data.success) {
+        // Now replace items atomically - no layout shift
+        setItems(data.data);
+        setHasMore(data.pagination.hasMore);
+        setOffset(10);
+      }
+    } catch (error) {
+      console.error("Error loading history:", error);
+    } finally {
+      setLoading(false);
+      // Re-enable IntersectionObserver after data is loaded
+      isSortingRef.current = false;
+    }
+  }, [sortMode, loading]);
+
+  // Re-sort data after tag change (without clearing items to avoid layout shift)
+  const resortCurrentData = useCallback(async () => {
+    if (loading) return;
+    
+    // Block IntersectionObserver during re-sort
+    isSortingRef.current = true;
+    setLoading(true);
+    
+    try {
+      const response = await fetch(`/api/history?limit=10&offset=0&sortBy=${sortMode}`);
+      const data = (await response.json()) as {
+        success: boolean;
+        data: HistoryItem[];
+        pagination: { limit: number; offset: number; hasMore: boolean };
+      };
+
+      if (data.success) {
+        // Replace items atomically - no layout shift
+        setItems(data.data);
+        setHasMore(data.pagination.hasMore);
+        setOffset(10);
+      }
+    } catch (error) {
+      console.error("Error re-sorting history:", error);
+    } finally {
+      setLoading(false);
+      isSortingRef.current = false;
+    }
+  }, [loading, sortMode]);
 
   const handleDeleteVideo = async (videoId: number) => {
     if (
@@ -227,7 +298,7 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold">
             Recent Generations
@@ -243,11 +314,14 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
             </p>
           )}
         </div>
-        {totalCount === null && (
-          <p className="text-sm text-muted-foreground">
-            {items.length} video{items.length !== 1 ? "s" : ""}
-          </p>
-        )}
+        <div className="flex items-center gap-3">
+          <SortToggle value={sortMode} onChange={handleSortModeChange} />
+          {totalCount === null && (
+            <p className="text-sm text-muted-foreground">
+              {items.length} video{items.length !== 1 ? "s" : ""}
+            </p>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -313,6 +387,7 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
                     tagCounts={item.tagCounts}
                     userVotedTags={item.userVotedTags}
                     onTagUpdate={(newTag, tagCounts, userVotedTags) => {
+                      // Update local state immediately
                       setItems((prev) =>
                         prev.map((i) =>
                           i.id === item.id
@@ -320,6 +395,13 @@ export function VideoHistory({ refreshTrigger }: VideoHistoryProps = {}) {
                             : i
                         )
                       );
+                      // If in emoji sort mode, re-sort based on new tag counts
+                      if (sortMode === "emoji") {
+                        // Small delay to let the server persist the vote before refetching
+                        setTimeout(() => {
+                          resortCurrentData();
+                        }, 300);
+                      }
                     }}
                   />
                   {isAdmin && (
