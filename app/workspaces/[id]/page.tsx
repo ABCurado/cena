@@ -533,7 +533,7 @@ export default function WorkspaceDetailPage() {
                     placeholder="Select templates from the left sidebar..."
                     value={templatePrompt}
                     onChange={(e) => setTemplatePrompt(e.target.value)}
-                    rows={4}
+                    rows={3}
                     disabled={isGenerating}
                     className="bg-secondary/20 resize-none overflow-y-auto"
                   />
@@ -545,14 +545,14 @@ export default function WorkspaceDetailPage() {
                     htmlFor="customPrompt"
                     className="text-sm font-medium mb-2 block"
                   >
-                    Your Custom Prompt
+                    Prompt
                   </label>
                   <Textarea
                     id="customPrompt"
                     placeholder="Add your own details..."
                     value={customPrompt}
                     onChange={(e) => setCustomPrompt(e.target.value)}
-                    rows={3}
+                    rows={4}
                     disabled={isGenerating}
                     className="resize-none overflow-y-auto"
                   />
