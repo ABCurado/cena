@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { Input } from "@/components/ui/input";
 import { Portal } from "@/components/ui/portal";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { Scene } from "@/lib/services/types";
 import { Reorder } from "framer-motion";
@@ -275,14 +276,15 @@ export function SceneSelector({
 
   return (
     <div className="border-b mb-8">
-      <div className="relative z-10 flex items-center gap-2 overflow-x-auto pb-2">
-        {/* Scene Tabs with drag-and-drop */}
-        <Reorder.Group
-          axis="x"
-          values={orderedScenes}
-          onReorder={(newOrder) => setOrderedScenes(newOrder as Scene[])}
-          className="flex items-center gap-2"
-        >
+      <ScrollArea className="w-full">
+        <div className="relative z-10 flex items-center gap-2 pb-3">
+          {/* Scene Tabs with drag-and-drop */}
+          <Reorder.Group
+            axis="x"
+            values={orderedScenes}
+            onReorder={(newOrder) => setOrderedScenes(newOrder as Scene[])}
+            className="flex items-center gap-2"
+          >
           {orderedScenes.map((scene) => (
             <Reorder.Item
               key={scene.id}
@@ -473,7 +475,9 @@ export function SceneSelector({
             + New Scene
           </Button>
         )}
-      </div>
+        </div>
+        <ScrollBar orientation="horizontal" />
+      </ScrollArea>
 
       {/* Scene Description Section */}
       {currentSceneId && (
