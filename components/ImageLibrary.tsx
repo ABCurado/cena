@@ -17,6 +17,7 @@ import {
   VideoModel,
   WorkspaceImage,
 } from "@/lib/services/types";
+import { Trash2 } from "lucide-react";
 import Image from "next/image";
 import { useRef, useState } from "react";
 
@@ -187,7 +188,7 @@ export function ImageLibrary({
             <Card
               key={image.id}
               className={`cursor-pointer transition-all ${
-                isSelected ? "ring-2 ring-primary" : ""
+                isSelected ? "ring-2 ring-primary" : "hover:bg-slate-50 dark:hover:bg-slate-700"
               }`}
               onClick={() => onImageSelect(image.id)}
             >
@@ -209,15 +210,16 @@ export function ImageLibrary({
                   )}
                 </div>
                 <Button
-                  variant="destructive"
+                  variant="ghost"
                   size="sm"
                   onClick={(e) => {
                     e.stopPropagation();
                     handleDeleteImage(image.id);
                   }}
-                  className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity h-6 w-6 p-0"
+                  className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-all h-6 w-6 p-0 text-muted-foreground hover:bg-none hover:text-destructive"
+                  title="Delete image"
                 >
-                  🗑️
+                  <Trash2 className="h-3.5 w-3.5" />
                 </Button>
                 <div className="text-xs truncate mt-1">{image.name}</div>
                 {/* Purpose selector for Veo 3.1 */}

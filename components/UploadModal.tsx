@@ -259,7 +259,7 @@ export function UploadModal({
         parts: uploadedParts,
         assetType: fileType,
         name: nameValue || undefined,
-        description: descriptionValue || "Uploaded file",
+        description: descriptionValue,
         contentType: file.type,
         hasAudio: detectedAudio === true,
       }),
@@ -291,7 +291,7 @@ export function UploadModal({
     formData.append("video", file); // For backwards compatibility with video endpoint
     formData.append("type", fileType || "video");
     if (nameValue) formData.append("name", nameValue);
-    formData.append("description", descriptionValue || "Uploaded file");
+    formData.append("description", descriptionValue);
     // Include audio detection result for videos
     if (fileType === "video") {
       formData.append("hasAudio", detectedAudio === true ? "1" : "0");

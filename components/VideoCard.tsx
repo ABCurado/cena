@@ -37,7 +37,7 @@ export function VideoCard({
 
   return (
     <Card
-      className={`overflow-hidden ${
+      className={`overflow-hidden shadow-lg ${
         isGood ? "ring-2 ring-emerald-500 ring-offset-1" : ""
       }`}
     >
@@ -53,11 +53,6 @@ export function VideoCard({
           >
             Your browser does not support the video tag.
           </video>
-          {isGood && (
-            <div className="absolute top-2 left-2 bg-emerald-500 text-white px-2 py-1 rounded text-lg">
-              <span>💎</span>
-            </div>
-          )}
         </div>
 
         {/* User Info & Prompt - Scrollable area */}

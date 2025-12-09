@@ -13,7 +13,8 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { PromptTemplate } from "@/lib/services/types";
-import { useState } from "react";
+import { FileText, Image, Pencil, Trash2, User, Video } from "lucide-react";
+import React, { useState } from "react";
 
 interface PromptTemplateListProps {
   workspaceId: number;
@@ -182,11 +183,11 @@ export function PromptTemplateList({
     return acc;
   }, {} as Record<string, PromptTemplate[]>);
 
-  const categoryLabels: Record<string, string> = {
-    camera: "📷 Camera",
-    character: "👤 Character",
-    background: "🌄 Background",
-    other: "📝 Other",
+  const categoryLabels: Record<string, { icon: React.ReactNode; label: string }> = {
+    camera: { icon: <Video className="h-3.5 w-3.5" />, label: "Camera" },
+    character: { icon: <User className="h-3.5 w-3.5" />, label: "Character" },
+    background: { icon: <Image className="h-3.5 w-3.5" />, label: "Background" },
+    other: { icon: <FileText className="h-3.5 w-3.5" />, label: "Other" },
   };
 
   return (
@@ -263,8 +264,9 @@ export function PromptTemplateList({
         {Object.entries(categorizedTemplates).map(
           ([category, categoryTemplates]) => (
             <div key={category}>
-              <h4 className="text-sm font-medium text-muted-foreground mb-2">
-                {categoryLabels[category] || category}
+              <h4 className="text-sm font-medium text-muted-foreground mb-2 flex items-center gap-1.5">
+                {categoryLabels[category]?.icon}
+                {categoryLabels[category]?.label || category}
               </h4>
               {categoryTemplates.map((template) => (
                 <Card key={template.id} className="mb-2">
@@ -336,7 +338,7 @@ export function PromptTemplateList({
                   ) : (
                     // View mode
                     <CardContent
-                      className="p-3 cursor-pointer hover:bg-accent transition-colors"
+                      className="p-3 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors group"
                       onClick={() => onTemplateSelect(template)}
                     >
                       <div className="flex items-start justify-between">
@@ -361,9 +363,10 @@ export function PromptTemplateList({
                               e.stopPropagation();
                               handleEditTemplate(template);
                             }}
-                            className="h-6 w-6 p-0"
+                            className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 text-muted-foreground transition-colors"
+                            title="Edit template"
                           >
-                            ✏️
+                            <Pencil className="h-3.5 w-3.5" />
                           </Button>
                           <Button
                             variant="ghost"
@@ -372,9 +375,10 @@ export function PromptTemplateList({
                               e.stopPropagation();
                               handleDeleteTemplate(template.id);
                             }}
-                            className="h-6 w-6 p-0"
+                            className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-colors"
+                            title="Delete template"
                           >
-                            🗑️
+                            <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         </div>
                       </div>

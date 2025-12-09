@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Workspace } from "@/lib/services/types";
+import { Pencil, Trash2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -33,7 +34,7 @@ export function WorkspaceCard({
 
   return (
     <Link href={`/workspaces/${workspace.id}`}>
-      <Card className="hover:shadow-lg transition-shadow cursor-pointer h-[320px] flex flex-col relative group">
+      <Card className="shadow-lg hover:shadow-xl transition-shadow cursor-pointer h-[320px] flex flex-col relative group">
         <CardHeader className="flex-shrink-0">
           {workspace.thumbnail_key ? (
             <div className="w-full h-32 bg-muted rounded-md mb-2 overflow-hidden">
@@ -70,26 +71,28 @@ export function WorkspaceCard({
 
         {/* Action buttons - shown on hover */}
         {(onEdit || onDelete) && (
-          <div className="absolute top-3 right-3 flex gap-2 opacity-0 group-hover:opacity-100 transition-all duration-200 z-10">
+          <div className="absolute top-3 right-3 flex gap-1 opacity-0 group-hover:opacity-100 transition-all duration-200 z-10">
             {onEdit && (
               <Button
                 size="sm"
                 variant="secondary"
                 onClick={handleEdit}
-                className="h-7 px-2 text-xs shadow-md bg-white/95 hover:bg-white backdrop-blur-sm"
+                title="Edit workspace"
+                className="h-7 w-7 p-0 shadow-md bg-white/95 hover:bg-white backdrop-blur-sm"
               >
-                Edit
+                <Pencil className="h-3.5 w-3.5" />
               </Button>
             )}
             {onDelete && (
               <Button
                 size="sm"
-                variant="destructive"
+                variant="secondary"
                 onClick={handleDelete}
                 disabled={isDeleting}
-                className="h-7 px-2 text-xs shadow-md"
+                title="Delete workspace"
+                className="h-7 w-7 p-0 shadow-md bg-white/95 hover:bg-white hover:text-destructive backdrop-blur-sm transition-colors"
               >
-                Delete
+                <Trash2 className="h-3.5 w-3.5" />
               </Button>
             )}
           </div>

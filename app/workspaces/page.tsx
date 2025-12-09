@@ -238,6 +238,7 @@ export default function WorkspacesPage() {
   // Show disabled state if no organization
   if (isLoaded && !organization) {
     return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800">
       <div className="container mx-auto py-8 px-4">
         <div className="flex items-center justify-between mb-8">
           <div>
@@ -292,10 +293,12 @@ export default function WorkspacesPage() {
           </div>
         </div>
       </div>
+      </div>
     );
   }
 
   return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800">
     <div className="container mx-auto py-8 px-4">
       <div className="flex items-center justify-between mb-8">
         <div>
@@ -313,7 +316,7 @@ export default function WorkspacesPage() {
       </div>
 
       {showCreateForm && organization && (
-        <Card className="mb-8">
+        <Card className="mb-8 shadow-lg">
           <CardHeader>
             <CardTitle>Create New Workspace</CardTitle>
           </CardHeader>
@@ -359,7 +362,7 @@ export default function WorkspacesPage() {
       )}
 
       {editingWorkspace && (
-        <Card className="mb-8 border-2 border-primary">
+        <Card className="mb-8 border-2 border-primary shadow-lg">
           <CardHeader>
             <CardTitle>Edit Workspace</CardTitle>
           </CardHeader>
@@ -447,6 +450,7 @@ export default function WorkspacesPage() {
           ))}
         </div>
       )}
+    </div>
     </div>
   );
 }

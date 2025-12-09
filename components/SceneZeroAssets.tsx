@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { UploadModal, FileType, UploadTypeConfig } from "@/components/UploadModal";
 import { useToast } from "@/hooks/use-toast";
 import type { SceneAsset } from "@/lib/services/types";
+import { ChevronDown, ChevronUp, Trash2, Upload } from "lucide-react";
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -129,43 +130,24 @@ export function SceneZeroAssets({
 
   return (
     <div className="space-y-6">
-      {/* Hero */}
-      <div className="rounded-xl border p-5 bg-gradient-to-br from-amber-50 to-transparent dark:from-amber-900/15">
-        <div className="flex items-start justify-between gap-4 flex-wrap">
-          <div>
-            <div className="text-xl font-semibold flex items-center gap-2">
-              <span className="text-2xl">🎬</span> Scene 0 • Intro Assets
-            </div>
-            <p className="text-sm text-muted-foreground mt-1">
-              Upload an intro clip, branding images, and background audio for
-              your film.
-            </p>
+        {/* Hero */}
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <div className="text-2xl font-bold flex items-center gap-2">
+            Scene 0 • Intro Assets
           </div>
-          <Button
-            onClick={() => setIsUploadModalOpen(true)}
-            className="flex items-center gap-2"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="17 8 12 3 7 8"></polyline>
-              <line x1="12" y1="3" x2="12" y2="15"></line>
-            </svg>
-            Upload Asset
-          </Button>
+          <p className="text-sm text-muted-foreground mt-1">
+            Upload an intro clip, branding images, and background audio for
+            your film.
+          </p>
         </div>
-        <div className="text-xs text-muted-foreground mt-2">
-          Generation is disabled in Scene 0.
-        </div>
+        <Button
+          onClick={() => setIsUploadModalOpen(true)}
+          className="flex items-center gap-2"
+        >
+          <Upload className="h-4 w-4" />
+          Upload Asset
+        </Button>
       </div>
 
       {/* Sections */}
@@ -173,7 +155,7 @@ export function SceneZeroAssets({
         <div key={t} className="space-y-3">
           <div className="flex items-center justify-between">
             <div className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
-              {t === "video" ? "Video" : t === "image" ? "Images" : "Audio"}
+              {t === "video" ? "Videos" : t === "image" ? "Images" : "Audios"}
               {grouped[t].length > 0 && (
                 <span className="ml-2 text-xs opacity-70">
                   ({grouped[t].length})
@@ -190,72 +172,76 @@ export function SceneZeroAssets({
               {grouped[t].map((a) => (
                 <div
                   key={a.id}
-                  className="border rounded-lg bg-background overflow-hidden"
+                  className="border rounded-lg bg-background overflow-hidden group"
                 >
-                  <div className="p-3 flex items-center justify-between">
-                    <div className="text-xs uppercase tracking-wide opacity-70">
-                      {a.type}
+                  {/* Media - full width */}
+                  {a.type === "image" && (
+                    <div className="relative w-full aspect-video bg-black">
+                      <Image
+                        src={a.url}
+                        alt={a.name || "image"}
+                        fill
+                        className="object-contain"
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                      />
                     </div>
-                    <div className="flex items-center gap-1">
+                  )}
+                  {a.type === "video" && (
+                    <div className="relative aspect-video bg-black">
+                      <video src={a.url} className="w-full h-full object-contain" controls preload="metadata" />
+                    </div>
+                  )}
+                  {a.type === "audio" && (
+                    <div className="p-3 bg-black/5">
+                      <audio src={a.url} className="w-full" controls />
+                    </div>
+                  )}
+                  {/* Info section */}
+                  <div className="p-3 flex items-start justify-between gap-2">
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-medium break-words flex items-center gap-2">
+                        {a.name || "Untitled"}
+                        {a.role && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-600 border border-blue-500/20">
+                            {a.role}
+                          </span>
+                        )}
+                      </div>
+                      {a.description && (
+                        <div className="text-xs text-muted-foreground break-words">
+                          {a.description}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1 flex-shrink-0">
                       <Button
                         size="sm"
                         variant="ghost"
                         onClick={() => moveAsset(a, "up")}
                         title="Move up"
-                        className="h-6 px-2"
+                        className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 text-muted-foreground transition-opacity"
                       >
-                        ↑
+                        <ChevronUp className="h-4 w-4" />
                       </Button>
                       <Button
                         size="sm"
                         variant="ghost"
                         onClick={() => moveAsset(a, "down")}
                         title="Move down"
-                        className="h-6 px-2"
+                        className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 text-muted-foreground transition-opacity"
                       >
-                        ↓
+                        <ChevronDown className="h-4 w-4" />
                       </Button>
                       <Button
                         size="sm"
                         variant="ghost"
                         onClick={() => onDelete(a.id)}
-                        className="h-6 px-2 text-destructive"
+                        title="Delete asset"
+                        className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-all"
                       >
-                        Delete
+                        <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
-                  </div>
-                  <div className="px-3 pb-3">
-                    {a.type === "image" && (
-                      <div className="relative w-full aspect-video">
-                        <Image
-                          src={a.url}
-                          alt={a.name || "image"}
-                          fill
-                          className="object-cover rounded"
-                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                        />
-                      </div>
-                    )}
-                    {a.type === "video" && (
-                      <video src={a.url} className="w-full rounded" controls preload="metadata" />
-                    )}
-                    {a.type === "audio" && (
-                      <audio src={a.url} className="w-full" controls />
-                    )}
-                    <div className="mt-2 text-sm font-medium break-words flex items-center gap-2">
-                      {a.name || "Untitled"}
-                      {a.role && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-600 border border-blue-500/20">
-                          {a.role}
-                        </span>
-                      )}
-                    </div>
-                    {a.description && (
-                      <div className="text-xs text-muted-foreground break-words">
-                        {a.description}
-                      </div>
-                    )}
                   </div>
                 </div>
               ))}
@@ -263,12 +249,6 @@ export function SceneZeroAssets({
           )}
         </div>
       ))}
-
-      {assets.length === 0 && (
-        <div className="text-sm text-muted-foreground border rounded-lg p-8 text-center">
-          Tip: Start with a short 3–5s intro clip and a subtle BGM loop.
-        </div>
-      )}
 
       {/* Asset Upload Modal */}
       <UploadModal
