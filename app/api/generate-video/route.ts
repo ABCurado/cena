@@ -31,11 +31,24 @@ const requestSchema = z.object({
 export async function POST(request: NextRequest) {
   try {
     // Check authentication
-    const { userId } = await auth();
+    const { userId, has } = await auth();
     if (!userId) {
       return NextResponse.json(
         { success: false, error: "Unauthorized" },
         { status: 401 }
+      );
+    }
+
+    // Check subscription
+    const hasSubscription = has({ feature: "video_generation" });
+    if (!hasSubscription) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Subscription required",
+          code: "SUBSCRIPTION_REQUIRED",
+        },
+        { status: 403 }
       );
     }
 
@@ -85,7 +98,10 @@ export async function POST(request: NextRequest) {
         .first();
       if (special) {
         return NextResponse.json(
-          { success: false, error: "Generation is disabled for Scene 0 (assets-only)." },
+          {
+            success: false,
+            error: "Generation is disabled for Scene 0 (assets-only).",
+          },
           { status: 400 }
         );
       }
@@ -105,7 +121,7 @@ export async function POST(request: NextRequest) {
       .first();
 
     const activeCount = (activeTasksResult?.count as number) || 0;
-    
+
     // Calculate how many generations we can actually create
     const maxAllowed = 10 - activeCount;
     if (maxAllowed <= 0) {
@@ -215,7 +231,11 @@ export async function POST(request: NextRequest) {
         )
         .run();
 
-      console.log(`Task ${taskId} created with status: pending (${i + 1}/${tasksToCreate})`);
+      console.log(
+        `Task ${taskId} created with status: pending (${
+          i + 1
+        }/${tasksToCreate})`
+      );
 
       // Send message to queue for processing
       await videoQueue.send({

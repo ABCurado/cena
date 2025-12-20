@@ -1,12 +1,12 @@
 import { Toaster } from "@/components/ui/toaster";
 import {
   ClerkProvider,
+  OrganizationSwitcher,
   SignInButton,
   SignUpButton,
   SignedIn,
   SignedOut,
   UserButton,
-  OrganizationSwitcher,
 } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
@@ -50,6 +50,12 @@ export default function RootLayout({
                     className="text-sm text-muted-foreground hover:text-foreground transition-colors"
                   >
                     Workspaces
+                  </Link>
+                  <Link
+                    href="/pricing"
+                    className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    Pricing
                   </Link>
                 </nav>
               </div>

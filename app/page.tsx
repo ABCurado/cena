@@ -135,7 +135,21 @@ export default function Home() {
       });
 
       if (!response.ok) {
-        const errorData = (await response.json()) as { error?: string };
+        const errorData = (await response.json()) as {
+          error?: string;
+          code?: string;
+        };
+        // Handle subscription required error
+        if (errorData.code === "SUBSCRIPTION_REQUIRED") {
+          toast({
+            title: "Subscription Required",
+            description: "Please subscribe to create videos",
+            variant: "destructive",
+          });
+          // Redirect to pricing page
+          window.location.href = "/pricing";
+          return;
+        }
         throw new Error(errorData.error || "Failed to start video generation");
       }
 
@@ -254,7 +268,6 @@ export default function Home() {
                       if (config) {
                         setSelectedDuration(config.duration);
                         setSelectedResolution(getDefaultResolution(config));
-                        // Reset audio based on model capabilities
                         setGenerateAudio(hasNativeAudio(newModel));
                       }
                     }}
