@@ -47,7 +47,7 @@ const TAG_OPTIONS = [
     emoji: "🗑️",
     label: "Trash",
     color:
-      "bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-300 dark:bg-gray-900/30 dark:hover:bg-gray-900/40 dark:text-gray-400 dark:border-gray-800",
+      "bg-muted hover:bg-muted/80 text-muted-foreground border-border dark:bg-muted/30 dark:hover:bg-muted/50 dark:text-muted-foreground dark:border-border",
   },
 ] as const;
 

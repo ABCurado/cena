@@ -32,7 +32,7 @@ export function PendingVideos({
   }
 
   return (
-    <Card className="shadow-lg border-blue-200 dark:border-blue-800 bg-gradient-to-br from-blue-50 to-white dark:from-blue-950/30 dark:to-slate-900">
+    <Card className="shadow-lg border-primary/20 bg-gradient-to-br from-primary/5 to-card">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Loader2 className="h-5 w-5 animate-spin text-blue-600" />
@@ -130,7 +130,7 @@ function PendingVideoCard({ task }: PendingVideoCardProps) {
   );
 
   return (
-    <div className="p-4 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 space-y-3">
+    <div className="p-4 bg-card rounded-lg border space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1 flex-wrap">
