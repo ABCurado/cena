@@ -126,6 +126,7 @@ export interface ModelConfig {
   supportsFrameImages?: boolean; // Whether model supports first/last frame images
   hasNativeAudio?: boolean; // Audio is always generated, cannot be disabled (e.g., Wan 2.7)
   providerAudioKey?: string; // Key in providerSettings for { generateAudio } (e.g., "google", "lightricks")
+  maxPromptLength?: number; // Max characters for positivePrompt (truncated before sending to API)
 }
 
 /**
@@ -413,6 +414,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     supportsStyleReferences: true,
     supportsAudioGeneration: true,
     supportsFrameImages: true,
+    maxPromptLength: 2500,
   },
   {
     id: "klingai-video-o3-pro",
@@ -430,6 +432,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     supportsStyleReferences: true,
     supportsAudioGeneration: true,
     supportsFrameImages: true,
+    maxPromptLength: 2500,
   },
 
   // ─── Vidu ──────────────────────────────────────────────────────
@@ -554,6 +557,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     supportsStyleReferences: false,
     supportsAudioGeneration: true,
     supportsFrameImages: true,
+    maxPromptLength: 4000,
   },
 
   // ─── Runway ────────────────────────────────────────────────────
@@ -562,12 +566,12 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     id: "runway-gen-4.5",
     apiModel: "runway:1@2",
     name: "Runway Gen-4.5",
-    description: "High visual fidelity & smooth motion from text or images - 1080p, 5-10s",
+    description: "High visual fidelity & smooth motion from text or images - 720p, 5-10s",
     badge: "🎥",
     price: 1.50,
-    resolution: "1080p",
+    resolution: "1280x720",
     duration: 5,
-    resolutionOptions: ["1080p"],
+    resolutionOptions: ["1280x720 (16:9)", "720x1280 (9:16)"],
     durationOptions: [5, 10],
     supportsFps: false,
     supportsStyleReferences: false,

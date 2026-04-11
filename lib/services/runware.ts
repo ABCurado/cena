@@ -324,6 +324,16 @@ export async function generateRunwareVideo(
       `Using model AIR identifier: ${apiModel} for internal model ID: ${model}`
     );
 
+    // Truncate prompt to model's max length (default 4000 as a safe limit)
+    const maxLen = modelConfig.maxPromptLength ?? 4000;
+    let finalPrompt = prompt;
+    if (prompt.length > maxLen) {
+      finalPrompt = prompt.slice(0, maxLen);
+      console.warn(
+        `Prompt truncated from ${prompt.length} to ${maxLen} chars for model ${model}`
+      );
+    }
+
     // Convert resolution to width/height
     // Resolution formats: "WxH (description)", "Np (aspect)", or "Np"
     let width = 1280;
@@ -383,7 +393,7 @@ export async function generateRunwareVideo(
       taskType: "videoInference",
       taskUUID: taskUUID,
       model: apiModel,
-      positivePrompt: prompt,
+      positivePrompt: finalPrompt,
       width: width,
       height: height,
       duration: duration,
