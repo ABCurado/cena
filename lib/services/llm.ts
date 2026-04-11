@@ -2,8 +2,10 @@
  * LLM service for AI-powered features using Anthropic Claude
  */
 
+import { withTracing } from "@posthog/ai";
 import { anthropic } from "@ai-sdk/anthropic";
 import { generateText } from "ai";
+import { getPostHogClient } from "@/lib/posthog";
 
 /**
  * Generate a creative video prompt based on recent global news
@@ -23,8 +25,17 @@ export async function generateLuckyPrompt(): Promise<string> {
 
   try {
     // Generate prompt with web search for global news
+    const phClient = getPostHogClient();
+    const baseModel = anthropic("claude-haiku-4-5-20251001");
+    const model = phClient
+      ? withTracing(baseModel, phClient, {
+          posthogDistinctId: "server",
+          posthogProperties: { feature: "feeling_lucky" },
+        })
+      : baseModel;
+
     const result = await generateText({
-      model: anthropic("claude-haiku-4-5-20251001"),
+      model,
       tools: {
         web_search: anthropic.tools.webSearch_20250305() as any,
       },

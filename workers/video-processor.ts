@@ -50,6 +50,64 @@ function captureWorkerException(
   }).catch(() => {}); // Swallow fetch errors silently
 }
 
+/**
+ * Capture a video generation as a PostHog $ai_generation event.
+ * Maps Runware video model calls to PostHog's LLM analytics schema
+ * so they appear in the LLM analytics dashboard alongside LLM calls.
+ */
+function captureVideoGeneration(
+  env: Env,
+  opts: {
+    distinctId: string;
+    traceId: string;
+    model: string;
+    prompt: string;
+    resolution: string;
+    duration: number;
+    latencyMs: number;
+    success: boolean;
+    error?: string;
+    videoUrl?: string;
+  }
+) {
+  const apiKey = env.POSTHOG_API_KEY;
+  if (!apiKey) return;
+
+  const host = env.POSTHOG_HOST || "https://eu.i.posthog.com";
+
+  fetch(`${host}/capture/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      api_key: apiKey,
+      distinct_id: opts.distinctId,
+      event: "$ai_generation",
+      properties: {
+        $ai_provider: "runware",
+        $ai_model: opts.model,
+        $ai_input: JSON.stringify([{ role: "user", content: opts.prompt }]),
+        $ai_output_choices: opts.success
+          ? JSON.stringify([{ role: "assistant", content: opts.videoUrl }])
+          : undefined,
+        $ai_latency: opts.latencyMs / 1000, // seconds
+        $ai_is_error: !opts.success,
+        $ai_error: opts.error,
+        $ai_http_status: opts.success ? 200 : 500,
+        $ai_trace_id: opts.traceId,
+        $ai_model_parameters: JSON.stringify({
+          resolution: opts.resolution,
+          duration: opts.duration,
+          task_type: "video_generation",
+        }),
+        // Custom properties for video-specific context
+        video_resolution: opts.resolution,
+        video_duration_seconds: opts.duration,
+        video_url: opts.videoUrl,
+      },
+    }),
+  }).catch(() => {});
+}
+
 interface VideoTaskMessage {
   taskId: string;
   userId: string;
@@ -209,6 +267,8 @@ async function processVideoTask(
     `[Queue Consumer] Model: ${model}, Resolution: ${resolution}, Duration: ${duration}s`
   );
 
+  let genStartTime = Date.now();
+
   try {
     // Update status to 'processing'
     await env.DB.prepare(
@@ -237,6 +297,7 @@ async function processVideoTask(
       }
     }
 
+    const genStartTime = Date.now();
     const result = await generateRunwareVideo({
       prompt,
       model,
@@ -248,10 +309,24 @@ async function processVideoTask(
       apiKey: env.RUNWARE_API_KEY, // Pass API key from Cloudflare Worker env
       baseUrl, // Pass base URL for image access
     });
+    const genLatencyMs = Date.now() - genStartTime;
 
     console.log(`[Queue Consumer] ✅ Video generated for task ${taskId}`);
     console.log(`[Queue Consumer] Video URL: ${result.videoUrl}`);
     console.log(`[Queue Consumer] R2 Key: ${result.r2Key}`);
+
+    // Capture successful generation to PostHog LLM analytics
+    captureVideoGeneration(env, {
+      distinctId: userId,
+      traceId: taskId,
+      model,
+      prompt,
+      resolution,
+      duration,
+      latencyMs: genLatencyMs,
+      success: true,
+      videoUrl: result.videoUrl,
+    });
 
     // Update task as completed
     await env.DB.prepare(
@@ -311,6 +386,20 @@ async function processVideoTask(
       taskId,
       model,
       stage: "video_generation",
+    });
+
+    // Capture failed generation to PostHog LLM analytics
+    const failLatencyMs = Date.now() - genStartTime;
+    captureVideoGeneration(env, {
+      distinctId: userId,
+      traceId: taskId,
+      model,
+      prompt,
+      resolution,
+      duration,
+      latencyMs: failLatencyMs,
+      success: false,
+      error: error instanceof Error ? error.message : "Unknown error",
     });
 
     // Update task as failed
