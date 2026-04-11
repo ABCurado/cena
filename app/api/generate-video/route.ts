@@ -6,7 +6,7 @@ import { z } from "zod";
 
 const requestSchema = z.object({
   prompt: z.string().min(1, "Prompt is required"),
-  model: z.custom<VideoModel>().default("vidu-q2"),
+  model: z.custom<VideoModel>().default("vidu-q3"),
   resolution: z.string().optional(),
   duration: z.number().optional(),
   generate_audio: z.boolean().optional().default(false), // Whether to generate audio (default: false)

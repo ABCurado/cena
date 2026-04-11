@@ -43,7 +43,7 @@ import { useEffect, useState } from "react";
 
 export default function Home() {
   const [prompt, setPrompt] = useState("");
-  const [selectedModel, setSelectedModel] = useState<VideoModel>("vidu-q2");
+  const [selectedModel, setSelectedModel] = useState<VideoModel>("vidu-q3");
   const [selectedResolution, setSelectedResolution] = useState<string>("1080p");
   const [selectedDuration, setSelectedDuration] = useState<number>(5);
   const [generateAudio, setGenerateAudio] = useState(false);

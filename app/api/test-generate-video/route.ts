@@ -7,7 +7,7 @@ import { generateRunwareVideo } from "@/lib/services/runware";
 
 const requestSchema = z.object({
   prompt: z.string().min(1, "Prompt is required"),
-  model: z.custom<VideoModel>().default("vidu-q2"),
+  model: z.custom<VideoModel>().default("vidu-q3"),
   resolution: z.string().optional(),
   duration: z.number().optional(),
   image_inputs: z

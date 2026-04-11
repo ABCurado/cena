@@ -25,7 +25,6 @@ import { useToast } from "@/hooks/use-toast";
 import {
   AVAILABLE_MODELS,
   ImagePurpose,
-  isVeo31Model,
   PromptTemplate,
   supportsFrameImages,
   supportsAudioGeneration,
@@ -54,7 +53,7 @@ export default function WorkspaceDetailPage() {
   // Form state
   const [templatePrompt, setTemplatePrompt] = useState(""); // Editable prompt from templates
   const [customPrompt, setCustomPrompt] = useState(""); // User's custom prompt
-  const [selectedModel, setSelectedModel] = useState<VideoModel>("vidu-q2");
+  const [selectedModel, setSelectedModel] = useState<VideoModel>("vidu-q3");
   const [selectedResolution, setSelectedResolution] = useState<string>("1080p");
   const [selectedDuration, setSelectedDuration] = useState<number>(8);
   const [generateAudio, setGenerateAudio] = useState(false);
