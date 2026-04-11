@@ -457,7 +457,7 @@ export default function Home() {
                     placeholder="A cinematic cityscape at golden hour, with neon lights reflecting on wet streets..."
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
-                    className="min-h-[120px] resize-none"
+                    className="min-h-[120px] resize-none overflow-y-auto"
                     disabled={isSubmitting}
                   />
                 </div>
@@ -470,7 +470,7 @@ export default function Home() {
                   <Textarea
                     id="prompt"
                     placeholder="Sign in to create videos..."
-                    className="min-h-[120px] resize-none"
+                    className="min-h-[120px] resize-none overflow-y-auto"
                     disabled={true}
                   />
                 </div>

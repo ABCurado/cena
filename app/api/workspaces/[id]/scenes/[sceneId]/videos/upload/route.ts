@@ -76,7 +76,7 @@ export async function POST(
     const formData = await request.formData();
     const videoFile = formData.get("video") as File | null;
     const description =
-      (formData.get("description") as string) || "Uploaded video";
+      (formData.get("description") as string);
     const hasAudio = formData.get("hasAudio") === "1" ? 1 : 0;
 
     if (!videoFile) {

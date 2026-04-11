@@ -34,7 +34,7 @@ import {
   WorkspaceWithDetails,
   getDefaultResolution,
 } from "@/lib/services/types";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, Upload } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -385,22 +385,26 @@ export default function WorkspaceDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="container mx-auto py-8 px-4">
-        <p className="text-center text-muted-foreground">
-          Loading workspace...
-        </p>
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800">
+        <div className="container mx-auto py-8 px-4">
+          <p className="text-center text-muted-foreground">
+            Loading workspace...
+          </p>
+        </div>
       </div>
     );
   }
 
   if (!workspace) {
     return (
-      <div className="container mx-auto py-8 px-4">
-        <p className="text-center text-muted-foreground">Workspace not found</p>
-        <div className="text-center mt-4">
-          <Button onClick={() => router.push("/workspaces")}>
-            Back to Workspaces
-          </Button>
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800">
+        <div className="container mx-auto py-8 px-4">
+          <p className="text-center text-muted-foreground">Workspace not found</p>
+          <div className="text-center mt-4">
+            <Button onClick={() => router.push("/workspaces")}>
+              Back to Workspaces
+            </Button>
+          </div>
         </div>
       </div>
     );
@@ -410,16 +414,10 @@ export default function WorkspaceDetailPage() {
   const currentScene = workspace.scenes.find((s) => s.id === currentSceneId);
 
   return (
-    <div className="container mx-auto py-8 px-4">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800">
+      <div className="container mx-auto py-8 px-4">
       {/* Header */}
       <div className="mb-8">
-        <Button
-          variant="ghost"
-          onClick={() => router.push("/workspaces")}
-          className="mb-4"
-        >
-          ← Back to Workspaces
-        </Button>
         <h1 className="text-4xl font-bold mb-2">{workspace.name}</h1>
         {workspace.description && (
           <p className="text-muted-foreground">{workspace.description}</p>
@@ -439,7 +437,7 @@ export default function WorkspaceDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Left Sidebar - 1 column on lg+ */}
         <div className="lg:col-span-1 space-y-6">
-          <Card className="p-6">
+          <Card className="p-6 shadow-lg">
             <PromptTemplateList
               workspaceId={workspaceId}
               templates={workspace.templates}
@@ -448,7 +446,7 @@ export default function WorkspaceDetailPage() {
             />
           </Card>
 
-          <Card className="p-6">
+          <Card className="p-6 shadow-lg">
             <ImageLibrary
               workspaceId={workspaceId}
               images={workspace.images}
@@ -466,16 +464,7 @@ export default function WorkspaceDetailPage() {
         <div className="lg:col-span-2 space-y-8">
           {/* Scene 0 assets manager */}
           {currentScene && (currentScene as any).is_special === 1 ? (
-            <Card className="p-6">
-              <div className="mb-6">
-                <h2 className="text-2xl font-bold flex items-center gap-2">
-                  Assets (Scene 0)
-                </h2>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Upload intro video, branding images, or background audio.
-                  Generation is disabled in Scene 0.
-                </p>
-              </div>
+            <Card className="p-6 shadow-lg">
               <SceneZeroAssets
                 workspaceId={workspaceId}
                 sceneId={currentScene.id}
@@ -484,7 +473,7 @@ export default function WorkspaceDetailPage() {
           ) : (
             <>
               {/* Video Generation Form */}
-              <Card className="p-6">
+              <Card className="p-6 shadow-lg">
                 <div className="flex items-center justify-between mb-6">
                   <h2 className="text-2xl font-bold">Generate Video</h2>
                   {currentScene && (
@@ -532,7 +521,7 @@ export default function WorkspaceDetailPage() {
                     placeholder="Select templates from the left sidebar..."
                     value={templatePrompt}
                     onChange={(e) => setTemplatePrompt(e.target.value)}
-                    rows={4}
+                    rows={3}
                     disabled={isGenerating}
                     className="bg-secondary/20 resize-none overflow-y-auto"
                   />
@@ -544,14 +533,14 @@ export default function WorkspaceDetailPage() {
                     htmlFor="customPrompt"
                     className="text-sm font-medium mb-2 block"
                   >
-                    Your Custom Prompt
+                    Prompt
                   </label>
                   <Textarea
                     id="customPrompt"
                     placeholder="Add your own details..."
                     value={customPrompt}
                     onChange={(e) => setCustomPrompt(e.target.value)}
-                    rows={3}
+                    rows={4}
                     disabled={isGenerating}
                     className="resize-none overflow-y-auto"
                   />
@@ -749,7 +738,7 @@ export default function WorkspaceDetailPage() {
 
                 {/* Selected Images Indicator */}
                 {selectedImages.length > 0 && (
-                  <div className="flex items-center gap-2 p-3 bg-purple-50 dark:bg-purple-900/20 rounded-lg border border-purple-200 dark:border-purple-800">
+                  <div className="flex items-center gap-2 p-3 bg-purple-50 dark:bg-purple-900/20 rounded-lg border border-purple-200 dark:border-purple-800 mb-4">
                     <span className="text-2xl">🖼️</span>
                     <div className="flex-1">
                       <p className="text-sm font-medium text-purple-900 dark:text-purple-100">
@@ -834,21 +823,7 @@ export default function WorkspaceDetailPage() {
                       disabled={!currentSceneId}
                       className="flex items-center gap-2"
                     >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                        <polyline points="17 8 12 3 7 8"></polyline>
-                        <line x1="12" y1="3" x2="12" y2="15"></line>
-                      </svg>
+                      <Upload className="h-4 w-4" />
                       Upload Video
                     </Button>
                   </div>
@@ -881,6 +856,7 @@ export default function WorkspaceDetailPage() {
           }}
         />
       )}
+      </div>
     </div>
   );
 }

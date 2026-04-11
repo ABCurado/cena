@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Toaster } from "@/components/ui/toaster";
 import {
   ClerkProvider,
@@ -27,9 +28,9 @@ export default function RootLayout({
 }>) {
   return (
     <ClerkProvider>
-      <html lang="en">
-        <body className={inter.className}>
-          <header className="border-b bg-background">
+      <html lang="en" className="h-full">
+        <body className={`${inter.className} h-full flex flex-col`}>
+          <header className="border-b bg-background shrink-0">
             <div className="container mx-auto px-4 py-3 sm:py-4 flex items-center justify-between">
               <div className="flex items-center gap-3 sm:gap-6">
                 <Link href="/" className="flex items-center gap-2">
@@ -77,7 +78,9 @@ export default function RootLayout({
               </div>
             </div>
           </header>
-          {children}
+          <ScrollArea className="flex-1">
+            {children}
+          </ScrollArea>
           <Toaster />
         </body>
       </html>

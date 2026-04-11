@@ -130,7 +130,7 @@ export async function POST(
         userId,
         username,
         userAvatar,
-        description || "Uploaded video",
+        description,
         uploadResult.publicUrl,
         uploadResult.key,
         workspaceId,
@@ -147,7 +147,7 @@ export async function POST(
       data: {
         videoUrl: uploadResult.publicUrl,
         r2Key: uploadResult.key,
-        description: description || "Uploaded video",
+        description: description,
       },
       message: "Video uploaded successfully",
     });
