@@ -6,12 +6,12 @@
   "author": "Antonio Curado",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/YOUR_USERNAME/cena.git"
+    "url": "git+https://github.com/ABCurado/cena.git"
   },
   "bugs": {
-    "url": "https://github.com/YOUR_USERNAME/cena/issues"
+    "url": "https://github.com/ABCurado/cena/issues"
   },
-  "homepage": "https://github.com/YOUR_USERNAME/cena#readme",
+  "homepage": "https://github.com/ABCurado/cena#readme",
   "keywords": [
     "ai",
     "video-generation",
