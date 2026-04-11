@@ -29,9 +29,13 @@ const requestSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  let authedUserId: string | null = null;
+  let parsedModel: string | null = null;
+
   try {
     // Check authentication
     const { userId } = await auth();
+    authedUserId = userId;
     if (!userId) {
       return NextResponse.json(
         { success: false, error: "Unauthorized" },
@@ -61,6 +65,8 @@ export async function POST(request: NextRequest) {
       image_inputs,
       count,
     } = requestSchema.parse(body);
+
+    parsedModel = model;
 
     console.log(
       `Queueing ${count} video generation(s) with ${model} model. Prompt:`,
@@ -253,6 +259,35 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error("Error creating video task:", error);
+
+    // Log to generation_errors table
+    try {
+      const { env: cfEnv } = getCloudflareContext();
+      if (cfEnv.DB) {
+        const errorMsg =
+          error instanceof z.ZodError
+            ? `Validation error: ${error.errors.map((e) => e.message).join(", ")}`
+            : error instanceof Error
+              ? error.message
+              : "Failed to create video task";
+        await cfEnv.DB.prepare(
+          `INSERT INTO generation_errors (task_id, user_id, error_type, error_message, model, source, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`
+        )
+          .bind(
+            null,
+            authedUserId,
+            error instanceof z.ZodError ? "config_error" : "system_error",
+            errorMsg,
+            parsedModel,
+            "api_route",
+            Date.now()
+          )
+          .run();
+      }
+    } catch {
+      // Don't let error logging prevent the response
+    }
 
     if (error instanceof z.ZodError) {
       return NextResponse.json(

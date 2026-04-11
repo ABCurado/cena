@@ -575,6 +575,9 @@ export async function generateRunwareVideo(
     let attempts = 0;
     const maxAttempts = 120; // 10 minutes max (5 second intervals)
     let taskStatus: RunwareTaskResponse | null = null;
+    let consecutiveErrors = 0;
+    const maxConsecutiveErrors = 3; // Fail fast after 3 consecutive poll errors
+    let lastPollError: string | null = null;
 
     while (attempts < maxAttempts) {
       await new Promise((resolve) => setTimeout(resolve, 5000)); // Wait 5 seconds
@@ -613,9 +616,20 @@ export async function generateRunwareVideo(
           throw new Error(error.message);
         }
 
+        // Track consecutive errors - fail fast if provider is consistently failing
+        consecutiveErrors++;
+        lastPollError = `${error.code}: ${error.message}`;
+
+        if (consecutiveErrors >= maxConsecutiveErrors) {
+          console.error(
+            `Provider failing consistently (${consecutiveErrors} consecutive errors). Last error: ${lastPollError}`
+          );
+          throw new Error(error.message);
+        }
+
         // For transient errors, log and continue polling
         console.warn(
-          `Transient error (${error.code}): ${error.message} - will retry`
+          `Transient error (${error.code}): ${error.message} - will retry (${consecutiveErrors}/${maxConsecutiveErrors} consecutive)`
         );
         attempts++;
         continue;
@@ -623,12 +637,27 @@ export async function generateRunwareVideo(
 
       // Handle HTTP errors without detailed error response
       if (!statusResponse.ok) {
+        consecutiveErrors++;
+        lastPollError = `HTTP ${statusResponse.status}: ${statusResponse.statusText}`;
+
+        if (consecutiveErrors >= maxConsecutiveErrors) {
+          console.error(
+            `Provider failing consistently (${consecutiveErrors} consecutive HTTP errors). Last: ${lastPollError}`
+          );
+          throw new Error(
+            `Video generation failed: provider returned ${consecutiveErrors} consecutive errors. Last: ${lastPollError}`
+          );
+        }
+
         console.warn(
-          `Failed to check status: ${statusResponse.statusText} - will retry`
+          `Failed to check status: ${statusResponse.statusText} - will retry (${consecutiveErrors}/${maxConsecutiveErrors} consecutive)`
         );
         attempts++;
         continue;
       }
+
+      // Successful response - reset consecutive error counter
+      consecutiveErrors = 0;
 
       if (!statusResponseData.data || statusResponseData.data.length === 0) {
         console.warn("No status data received, task may still be queued");
