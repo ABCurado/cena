@@ -83,13 +83,16 @@ interface Env {
   POSTHOG_HOST?: string;
 }
 
-function captureWorkerException(
+async function captureWorkerException(
   error: unknown,
   env: Env,
   context: { distinctId?: string; taskId?: string; [key: string]: unknown }
-) {
+): Promise<void> {
   const apiKey = env.POSTHOG_API_KEY;
-  if (!apiKey) return;
+  if (!apiKey) {
+    console.warn("[PostHog] POSTHOG_API_KEY not set — exception not captured. Run: wrangler secret put POSTHOG_API_KEY --config wrangler.consumer.jsonc");
+    return;
+  }
 
   const host = env.POSTHOG_HOST || "https://eu.i.posthog.com";
   const { distinctId = "worker", taskId, ...extra } = context;
@@ -98,24 +101,30 @@ function captureWorkerException(
   const errorStack =
     error instanceof Error ? error.stack : undefined;
 
-  // Fire and forget — don't block the worker
-  fetch(`${host}/capture/`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      api_key: apiKey,
-      distinct_id: distinctId,
-      event: "$exception",
-      properties: {
-        $exception_message: errorMessage,
-        $exception_stack_trace_raw: errorStack,
-        $exception_type: error instanceof Error ? error.constructor.name : "Error",
-        $exception_source: "worker",
-        taskId,
-        ...extra,
-      },
-    }),
-  }).catch(() => {}); // Swallow fetch errors silently
+  try {
+    const resp = await fetch(`${host}/capture/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        api_key: apiKey,
+        distinct_id: distinctId,
+        event: "$exception",
+        properties: {
+          $exception_message: errorMessage,
+          $exception_stack_trace_raw: errorStack,
+          $exception_type: error instanceof Error ? error.constructor.name : "Error",
+          $exception_source: "worker",
+          taskId,
+          ...extra,
+        },
+      }),
+    });
+    if (!resp.ok) {
+      console.warn(`[PostHog] Failed to capture exception: ${resp.status} ${resp.statusText}`);
+    }
+  } catch (fetchErr) {
+    console.warn("[PostHog] Failed to send exception:", fetchErr);
+  }
 }
 
 /**
@@ -123,7 +132,7 @@ function captureWorkerException(
  * Maps Runware video model calls to PostHog's LLM analytics schema
  * so they appear in the LLM analytics dashboard alongside LLM calls.
  */
-function captureVideoGeneration(
+async function captureVideoGeneration(
   env: Env,
   opts: {
     distinctId: string;
@@ -137,43 +146,53 @@ function captureVideoGeneration(
     error?: string;
     videoUrl?: string;
   }
-) {
+): Promise<void> {
   const apiKey = env.POSTHOG_API_KEY;
-  if (!apiKey) return;
+  if (!apiKey) {
+    console.warn("[PostHog] POSTHOG_API_KEY not set — $ai_generation event not captured");
+    return;
+  }
 
   const host = env.POSTHOG_HOST || "https://eu.i.posthog.com";
 
-  fetch(`${host}/capture/`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      api_key: apiKey,
-      distinct_id: opts.distinctId,
-      event: "$ai_generation",
-      properties: {
-        $ai_provider: "runware",
-        $ai_model: opts.model,
-        $ai_input: JSON.stringify([{ role: "user", content: opts.prompt }]),
-        $ai_output_choices: opts.success
-          ? JSON.stringify([{ role: "assistant", content: opts.videoUrl }])
-          : undefined,
-        $ai_latency: opts.latencyMs / 1000, // seconds
-        $ai_is_error: !opts.success,
-        $ai_error: opts.error,
-        $ai_http_status: opts.success ? 200 : 500,
-        $ai_trace_id: opts.traceId,
-        $ai_model_parameters: JSON.stringify({
-          resolution: opts.resolution,
-          duration: opts.duration,
-          task_type: "video_generation",
-        }),
-        // Custom properties for video-specific context
-        video_resolution: opts.resolution,
-        video_duration_seconds: opts.duration,
-        video_url: opts.videoUrl,
-      },
-    }),
-  }).catch(() => {});
+  try {
+    const resp = await fetch(`${host}/capture/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        api_key: apiKey,
+        distinct_id: opts.distinctId,
+        event: "$ai_generation",
+        properties: {
+          $ai_provider: "runware",
+          $ai_model: opts.model,
+          $ai_input: JSON.stringify([{ role: "user", content: opts.prompt }]),
+          $ai_output_choices: opts.success
+            ? JSON.stringify([{ role: "assistant", content: opts.videoUrl }])
+            : undefined,
+          $ai_latency: opts.latencyMs / 1000, // seconds
+          $ai_is_error: !opts.success,
+          $ai_error: opts.error,
+          $ai_http_status: opts.success ? 200 : 500,
+          $ai_trace_id: opts.traceId,
+          $ai_model_parameters: JSON.stringify({
+            resolution: opts.resolution,
+            duration: opts.duration,
+            task_type: "video_generation",
+          }),
+          // Custom properties for video-specific context
+          video_resolution: opts.resolution,
+          video_duration_seconds: opts.duration,
+          video_url: opts.videoUrl,
+        },
+      }),
+    });
+    if (!resp.ok) {
+      console.warn(`[PostHog] Failed to capture $ai_generation: ${resp.status} ${resp.statusText}`);
+    }
+  } catch (fetchErr) {
+    console.warn("[PostHog] Failed to send $ai_generation:", fetchErr);
+  }
 }
 
 interface VideoTaskMessage {
@@ -213,7 +232,7 @@ export default {
           `[Queue Consumer] ❌ Failed to process task ${message.body.taskId}:`,
           error
         );
-        captureWorkerException(error, env, {
+        await captureWorkerException(error, env, {
           distinctId: message.body.userId,
           taskId: message.body.taskId,
           model: message.body.model,
@@ -389,7 +408,7 @@ async function processVideoTask(
     console.log(`[Queue Consumer] R2 Key: ${result.r2Key}`);
 
     // Capture successful generation to PostHog LLM analytics
-    captureVideoGeneration(env, {
+    await captureVideoGeneration(env, {
       distinctId: userId,
       traceId: taskId,
       model,
@@ -454,7 +473,7 @@ async function processVideoTask(
     );
   } catch (error) {
     console.error(`[Queue Consumer] ❌ Task ${taskId} failed:`, error);
-    captureWorkerException(error, env, {
+    await captureWorkerException(error, env, {
       distinctId: userId,
       taskId,
       model,
@@ -463,7 +482,7 @@ async function processVideoTask(
 
     // Capture failed generation to PostHog LLM analytics
     const failLatencyMs = Date.now() - genStartTime;
-    captureVideoGeneration(env, {
+    await captureVideoGeneration(env, {
       distinctId: userId,
       traceId: taskId,
       model,
