@@ -223,6 +223,21 @@ export async function generateRunwareVideo(
   }
 
   try {
+    // Get model config early for prompt validation
+    const modelConfig = getModelConfig(model);
+    if (!modelConfig) {
+      throw new Error(
+        `Model configuration not found or invalid for: ${model}. Please check AVAILABLE_MODELS in types.ts`
+      );
+    }
+
+    // Reject prompts that exceed the model's max length (frontend should enforce this)
+    if (modelConfig.maxPromptLength && prompt.length > modelConfig.maxPromptLength) {
+      throw new Error(
+        `Prompt is ${prompt.length} characters, but ${modelConfig.name} supports a maximum of ${modelConfig.maxPromptLength} characters. Please shorten your prompt.`
+      );
+    }
+
     console.log(
       `Starting video generation with Runware (${model}, ${resolution}, ${duration}s)...`
     );
@@ -310,29 +325,12 @@ export async function generateRunwareVideo(
     // Generate a valid UUIDv4
     const taskUUID = randomUUID();
 
-    // Get the API model identifier from config
-    const modelConfig = getModelConfig(model);
-    const apiModel = modelConfig?.apiModel;
-
-    if (!apiModel || typeof apiModel !== "string" || apiModel.trim() === "") {
-      throw new Error(
-        `Model configuration not found or invalid for: ${model}. Please check AVAILABLE_MODELS in types.ts`
-      );
-    }
+    // Use the API model identifier from config (already validated above)
+    const apiModel = modelConfig.apiModel;
 
     console.log(
       `Using model AIR identifier: ${apiModel} for internal model ID: ${model}`
     );
-
-    // Truncate prompt to model's max length (default 4000 as a safe limit)
-    const maxLen = modelConfig.maxPromptLength ?? 4000;
-    let finalPrompt = prompt;
-    if (prompt.length > maxLen) {
-      finalPrompt = prompt.slice(0, maxLen);
-      console.warn(
-        `Prompt truncated from ${prompt.length} to ${maxLen} chars for model ${model}`
-      );
-    }
 
     // Convert resolution to width/height
     // Resolution formats: "WxH (description)", "Np (aspect)", or "Np"
@@ -393,7 +391,7 @@ export async function generateRunwareVideo(
       taskType: "videoInference",
       taskUUID: taskUUID,
       model: apiModel,
-      positivePrompt: finalPrompt,
+      positivePrompt: prompt,
       width: width,
       height: height,
       duration: duration,

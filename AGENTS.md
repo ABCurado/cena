@@ -6,7 +6,7 @@ This document provides context and guidelines for Large Language Models (LLMs) w
 
 **Cena** is a Next.js application that:
 
-1. Generates videos using 17+ AI models via Runware's unified API (Sora 2, Wan, KlingAI, Google Veo 3, MiniMax, Seedance, Vidu, LTX, PixVerse, and more) based on text prompts and optional reference images
+1. Generates videos using 19 AI models via Runware's unified API (Sora 2, Wan, KlingAI, Google Veo 3.1, MiniMax, Seedance, Vidu, LTX, PixVerse, Grok, Runway) based on text prompts and optional reference images
 2. Allows users to select model, resolution, and duration with transparent pricing (defaults to highest resolution)
 3. Supports image-to-video generation with uploaded reference images as first frame
 4. Automatically uploads generated videos to Cloudflare R2
@@ -157,53 +157,58 @@ export async function POST(request: NextRequest) {
 
 ### Available Models via Runware
 
-Runware provides access to 17+ video generation models through a single API:
+Runware provides access to 19 video generation models through a single API:
 
 **OpenAI Sora Models:**
 
 - **Sora 2** (720p, 4-12s) - $0.80
 - **Sora 2 Pro** (720p/1080p, 4-12s) - $2.40
-- **Sora 2 Pro HD** (1080p, 4-12s) - $3.00
 
-**Wan Models:**
+**Alibaba Wan Models:**
 
-- **Wan 2.5** (1080p, 5s) - $0.738 - Advanced text/image-to-video with native audio
-- **Wan 2.2 A14B** (480p-720p, 8s) - $0.40 - Cinematic MoE model
+- **Wan 2.7** (720p/1080p, 5s) - $0.75 - Multi-shot storytelling with native audio & auto-dubbing
 
 **MiniMax Models:**
 
-- **MiniMax Hailuo 02** (768p/1080p, 6-10s) - $0.49-$0.56
+- **MiniMax Hailuo 2.3** (768p/1080p, 6-10s) - $0.49
 
-**Seedance Models:**
+**ByteDance Seedance Models:**
 
-- **Seedance 1.0 Lite** (1080p, 3-12s) - $0.143
-- **Seedance 1.0 Pro** (1080p, 3-12s) - $0.484
-- **Seedance 1.0 Pro Fast** (1080p, 10s) - $0.3177 - Accelerated version with high visual quality
+- **Seedance 1.0 Lite** (720p/1080p, 3-12s) - $0.143
+- **Seedance 1.5 Pro** (720p/1080p, 3-12s) - $0.50 - Joint audio-video with lip sync & multilingual
 
-**Google Veo Models:**
+**Google Veo 3.1 Models:**
 
-- **Google Veo 3 Fast** (1080p, 8s) - $0.80
-- **Google Veo 3 Fast + Audio** (1080p, 8s) - $1.20
-- **Google Veo 3** (720p, 8s) - $1.60
+- **Google Veo 3.1** (720p/1080p, 8s) - $1.60 - Cinematic video with frame/reference images
+- **Google Veo 3.1 Fast** (720p/1080p, 8s) - $0.80 - Fast cinematic video with audio
+- **Google Veo 3.1 Lite** (720p/1080p, 4-8s) - $0.35 - Budget Veo with native audio
 
 **KlingAI Models:**
 
-- **KlingAI 2.5 Turbo Pro** (1080p, 5-10s) - $0.35
-- **KlingAI 2.1 Master** (1080p, 5-10s) - $0.924
+- **Kling VIDEO O3 Standard** (1080p, 3-15s) - $0.40 - Cost-efficient HD with native audio
+- **Kling VIDEO O3 Pro** (1080p, 3-15s) - $1.00 - Pro-grade detail & motion realism
 
 **Vidu Models:**
 
-- **Vidu Q2 Pro** (1080p, 8s) - $0.55 - High-fidelity video with cinematic motion range
-- **Vidu Q2 Turbo** (720p, 8s) - $0.165 - Fast Q2 with reduced generation time
+- **Vidu Q3** (1080p, 8s) - $0.55 - Multimodal video with native audio & multi-shot
+- **Vidu Q3 Turbo** (720p, 8s) - $0.18 - Speed-optimized with synchronized audio
 
 **Lightricks LTX Models:**
 
-- **LTX-2 Fast** (1080p/1440p/4K, 6-10s) - $0.24 - Fast video generation with high visual fidelity
-- **LTX-2 Pro** (1080p/1440p/4K, 6-10s) - $0.36 - Professional-grade video with advanced features
+- **LTX-2.3 Fast** (1080p/1440p/4K, 6-20s) - $0.24 - Rapid generation with synchronized audio
+- **LTX-2.3** (1080p/1440p/4K, 6-10s) - $0.36 - Pro-grade video with native audio
 
 **PixVerse Models:**
 
-- **PixVerse 5** (1080p, 5s) - $0.299 - High-quality video with multiple aspect ratio support
+- **PixVerse V5.6** (1080p, 5s) - $0.30 - Improved stability & motion clarity with audio
+
+**xAI Grok Models:**
+
+- **Grok Imagine Video** (720p, 10s) - $0.50 - Native audio video from text or images
+
+**Runway Models:**
+
+- **Runway Gen-4.5** (1080p, 5-10s) - $1.50 - High visual fidelity & smooth motion
 
 Users can select resolution and duration options for models that support multiple configurations.
 

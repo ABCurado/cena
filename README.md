@@ -5,11 +5,11 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)](https://www.typescriptlang.org/)
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-orange)](https://workers.cloudflare.com/)
 
-A modern web application that generates videos using 17+ AI models via Runware's unified API and automatically stores them in Cloudflare R2. Built with Next.js 15, TypeScript, and Tailwind CSS, deployed on Cloudflare Workers.
+A modern web application that generates videos using 19 AI models via Runware's unified API and automatically stores them in Cloudflare R2. Built with Next.js 15, TypeScript, and Tailwind CSS, deployed on Cloudflare Workers.
 
 ## Features
 
-- 🎥 **17+ AI Models**: Access Sora 2, Wan, KlingAI, Google Veo 3, MiniMax, Seedance, Vidu, LTX, PixVerse, and more through a single API
+- 🎥 **19 AI Models**: Access Sora 2, Wan, KlingAI, Google Veo 3.1, MiniMax, Seedance, Vidu, LTX, PixVerse, Grok, Runway through a single API
 - 🖼️ **Image-to-Video**: Upload reference images and use them as first frame for video generation
 - 🔄 **Model Selection UI**: Easy-to-use dropdown showing all models with pricing
 - ⚙️ **Configurable Options**: Select resolution and duration for each generation (defaults to highest resolution)
