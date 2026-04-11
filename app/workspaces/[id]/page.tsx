@@ -386,9 +386,35 @@ export default function WorkspaceDetailPage() {
   if (isLoading) {
     return (
       <div className="container mx-auto py-8 px-4">
-        <p className="text-center text-muted-foreground">
-          Loading workspace...
-        </p>
+        {/* Skeleton header */}
+        <div className="mb-8 animate-pulse">
+          <div className="h-8 w-32 bg-muted rounded mb-4" />
+          <div className="h-10 w-80 bg-muted rounded mb-2" />
+          <div className="h-5 w-64 bg-muted rounded" />
+        </div>
+
+        {/* Skeleton scene tabs */}
+        <div className="flex gap-2 mb-8 pb-3 border-b">
+          {[1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="h-9 w-24 bg-muted rounded-lg animate-pulse" />
+          ))}
+        </div>
+
+        {/* Skeleton two-column layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="lg:col-span-1 space-y-6">
+            <div className="h-64 bg-muted rounded-lg animate-pulse" />
+            <div className="h-48 bg-muted rounded-lg animate-pulse" />
+          </div>
+          <div className="lg:col-span-2 space-y-8">
+            <div className="h-80 bg-muted rounded-lg animate-pulse" />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="aspect-video bg-muted rounded-lg animate-pulse" />
+              ))}
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
@@ -412,17 +438,18 @@ export default function WorkspaceDetailPage() {
   return (
     <div className="container mx-auto py-8 px-4">
       {/* Header */}
-      <div className="mb-8">
+      <div className="mb-6">
         <Button
           variant="ghost"
+          size="sm"
           onClick={() => router.push("/workspaces")}
-          className="mb-4"
+          className="mb-3 -ml-2 text-muted-foreground"
         >
           ← Back to Workspaces
         </Button>
-        <h1 className="text-4xl font-bold mb-2">{workspace.name}</h1>
+        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold mb-1">{workspace.name}</h1>
         {workspace.description && (
-          <p className="text-muted-foreground">{workspace.description}</p>
+          <p className="text-sm text-muted-foreground">{workspace.description}</p>
         )}
       </div>
 
@@ -466,10 +493,10 @@ export default function WorkspaceDetailPage() {
         <div className="lg:col-span-2 space-y-8">
           {/* Scene 0 assets manager */}
           {currentScene && (currentScene as any).is_special === 1 ? (
-            <Card className="p-6">
+            <Card className="p-6 border-dashed border-2">
               <div className="mb-6">
-                <h2 className="text-2xl font-bold flex items-center gap-2">
-                  Assets (Scene 0)
+                <h2 className="text-xl font-bold flex items-center gap-2">
+                  <span className="text-lg">📦</span> Assets (Scene 0)
                 </h2>
                 <p className="text-sm text-muted-foreground mt-1">
                   Upload intro video, branding images, or background audio.
@@ -654,7 +681,7 @@ export default function WorkspaceDetailPage() {
                       checked={generateAudio}
                       onChange={(e) => setGenerateAudio(e.target.checked)}
                       disabled={isGenerating || hasNativeAudio(selectedModel)}
-                      className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                      className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
                     />
                     <label htmlFor="generateAudioMain" className="text-sm cursor-pointer select-none">
                       🔊 {hasNativeAudio(selectedModel) ? "Audio (always on)" : "Generate with audio"}
