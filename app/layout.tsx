@@ -11,6 +11,8 @@ import {
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import Link from "next/link";
+import { PostHogProvider } from "./providers";
+import PostHogPageView from "./PostHogPageView";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"] });
@@ -29,6 +31,8 @@ export default function RootLayout({
     <ClerkProvider>
       <html lang="en">
         <body className={inter.className}>
+          <PostHogProvider>
+          <PostHogPageView />
           <header className="border-b bg-background">
             <div className="container mx-auto px-4 py-3 sm:py-4 flex items-center justify-between">
               <div className="flex items-center gap-3 sm:gap-6">
@@ -79,6 +83,7 @@ export default function RootLayout({
           </header>
           {children}
           <Toaster />
+          </PostHogProvider>
         </body>
       </html>
     </ClerkProvider>

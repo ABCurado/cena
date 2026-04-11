@@ -11,6 +11,43 @@ interface Env {
   R2_BUCKET: R2Bucket;
   RUNWARE_API_KEY: string;
   VIDEO_QUEUE: Queue;
+  POSTHOG_API_KEY?: string;
+  POSTHOG_HOST?: string;
+}
+
+function captureWorkerException(
+  error: unknown,
+  env: Env,
+  context: { distinctId?: string; taskId?: string; [key: string]: unknown }
+) {
+  const apiKey = env.POSTHOG_API_KEY;
+  if (!apiKey) return;
+
+  const host = env.POSTHOG_HOST || "https://eu.i.posthog.com";
+  const { distinctId = "worker", taskId, ...extra } = context;
+  const errorMessage =
+    error instanceof Error ? error.message : String(error);
+  const errorStack =
+    error instanceof Error ? error.stack : undefined;
+
+  // Fire and forget — don't block the worker
+  fetch(`${host}/capture/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      api_key: apiKey,
+      distinct_id: distinctId,
+      event: "$exception",
+      properties: {
+        $exception_message: errorMessage,
+        $exception_stack_trace_raw: errorStack,
+        $exception_type: error instanceof Error ? error.constructor.name : "Error",
+        $exception_source: "worker",
+        taskId,
+        ...extra,
+      },
+    }),
+  }).catch(() => {}); // Swallow fetch errors silently
 }
 
 interface VideoTaskMessage {
@@ -50,6 +87,12 @@ export default {
           `[Queue Consumer] ❌ Failed to process task ${message.body.taskId}:`,
           error
         );
+        captureWorkerException(error, env, {
+          distinctId: message.body.userId,
+          taskId: message.body.taskId,
+          model: message.body.model,
+          stage: "queue_consumer",
+        });
         message.retry(); // Retry on failure (up to max_retries)
       }
     }
@@ -263,6 +306,12 @@ async function processVideoTask(
     );
   } catch (error) {
     console.error(`[Queue Consumer] ❌ Task ${taskId} failed:`, error);
+    captureWorkerException(error, env, {
+      distinctId: userId,
+      taskId,
+      model,
+      stage: "video_generation",
+    });
 
     // Update task as failed
     const errorMessage =

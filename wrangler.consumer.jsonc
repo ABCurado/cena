@@ -50,6 +50,11 @@
     "logs": {
       "enabled": true
     }
+  },
+  // PostHog analytics — set these via `wrangler secret put` or in vars
+  "vars": {
+    "POSTHOG_HOST": "https://eu.i.posthog.com"
   }
+  // Run: wrangler secret put POSTHOG_API_KEY --config wrangler.consumer.jsonc
 }
 
