@@ -12,6 +12,8 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import Link from "next/link";
 import { NavLink } from "@/components/NavLink";
+import { PostHogProvider } from "./providers";
+import PostHogPageView from "./PostHogPageView";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"] });
@@ -30,6 +32,8 @@ export default function RootLayout({
     <ClerkProvider>
       <html lang="en">
         <body className={inter.className}>
+          <PostHogProvider>
+          <PostHogPageView />
           <header className="sticky top-0 z-50 border-b border-border/50 bg-background/80 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60">
             <div className="container mx-auto px-4 py-3 flex items-center justify-between">
               <div className="flex items-center gap-4 sm:gap-6">
@@ -71,6 +75,7 @@ export default function RootLayout({
           </header>
           {children}
           <Toaster />
+          </PostHogProvider>
         </body>
       </html>
     </ClerkProvider>

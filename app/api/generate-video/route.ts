@@ -1,3 +1,4 @@
+import { captureServerException } from "@/lib/posthog";
 import { ImagePurpose, VideoModel } from "@/lib/services/types";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
@@ -259,6 +260,9 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error("Error creating video task:", error);
+    captureServerException(error, {
+      route: "/api/generate-video",
+    });
 
     // Log to generation_errors table
     try {
