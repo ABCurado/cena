@@ -2,9 +2,6 @@
  * Shared types for video generation services
  */
 
-// Type for Cloudflare R2 Bucket
-export type R2Bucket = any;
-
 /**
  * Video generation task status
  */
@@ -88,13 +85,6 @@ export type ImagePurpose =
   | "reference-asset"
   | "reference-style";
 
-/**
- * Image with assigned purpose
- */
-export interface ImageWithPurpose {
-  imageId: number;
-  purpose: ImagePurpose;
-}
 
 /**
  * Model configuration with pricing and options
@@ -147,7 +137,7 @@ export interface VideoGenerateOptions {
   duration?: number;
   imageInputs?: ImageInput[]; // Images with purposes (frame or reference)
   generateAudio?: boolean; // Whether to generate audio (default: false)
-  r2Bucket?: R2Bucket;
+  r2Bucket?: any;
   apiKey?: string; // Runware API key (for Cloudflare Workers)
   baseUrl?: string; // Base URL for constructing absolute image URLs
 }
@@ -161,16 +151,6 @@ export interface VideoGenerationResult {
   model: VideoModel;
 }
 
-/**
- * Model metadata for UI display
- */
-export interface ModelInfo {
-  id: VideoModel;
-  name: string;
-  description: string;
-  badge: string;
-  price: number;
-}
 
 /**
  * Available models configuration with Runware
@@ -587,21 +567,6 @@ export function getModelConfig(modelId: VideoModel): ModelConfig | undefined {
   return AVAILABLE_MODELS.find((m) => m.id === modelId);
 }
 
-/**
- * Get model info for UI display
- */
-export function getModelInfo(modelId: VideoModel): ModelInfo | undefined {
-  const config = getModelConfig(modelId);
-  if (!config) return undefined;
-
-  return {
-    id: config.id,
-    name: config.name,
-    description: config.description,
-    badge: config.badge,
-    price: config.price,
-  };
-}
 
 /**
  * Get default resolution from model config that matches resolutionOptions format
@@ -756,35 +721,6 @@ export interface WorkspaceWithDetails extends Workspace {
   videos: VideoRecord[]; // Videos filtered by current scene
 }
 
-/**
- * Get tag display information
- */
-export function getTagInfo(
-  tag: VideoTag
-): { emoji: string; label: string } | null {
-  if (!tag) return null;
-
-  switch (tag) {
-    case "selected":
-      return { emoji: "💎", label: "Good" };
-    case "funny":
-      return { emoji: "👀", label: "Interesting" };
-    case "best":
-      return { emoji: "😂", label: "Fun" };
-    case "trash":
-      return { emoji: "🗑️", label: "Trash" };
-    default:
-      return null;
-  }
-}
-
-/**
- * Check if a model is a Google Veo model (supports Google providerSettings)
- */
-export function isGoogleVeoModel(model: VideoModel): boolean {
-  const config = getModelConfig(model);
-  return config?.providerAudioKey === "google";
-}
 
 /**
  * Check if a model supports frame images (first/last frame)
