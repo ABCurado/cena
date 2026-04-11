@@ -1,6 +1,15 @@
 /**
  * Runware API Service
  * Unified API for multiple video generation models
+ *
+ * API Reference: https://runware.ai/docs/video-inference/api-reference
+ * Model Catalog: https://runware.ai/models (filter by "Video")
+ *
+ * When updating models, most changes should be in types.ts (AVAILABLE_MODELS).
+ * Only update this file if a model needs:
+ * - Custom resolution parsing (beyond WxH, "Np (aspect)", or standard labels)
+ * - Custom provider settings (beyond generateAudio and cameraFixed)
+ * - Special request parameters not covered by ModelConfig fields
  */
 
 import { randomUUID } from "crypto";
@@ -9,7 +18,7 @@ import {
   VideoGenerateOptions,
   VideoGenerationResult,
   getModelConfig,
-  isVeo31Model,
+  isGoogleVeoModel,
 } from "./types";
 
 interface RunwareVideoRequest {
@@ -36,17 +45,7 @@ interface RunwareVideoRequest {
       type: "asset" | "style";
     }>;
   };
-  providerSettings?: {
-    google?: {
-      generateAudio?: boolean;
-    };
-    lightricks?: {
-      generateAudio?: boolean;
-    };
-    bytedance?: {
-      cameraFixed?: boolean;
-    };
-  };
+  providerSettings?: Record<string, Record<string, any>>;
 }
 
 interface RunwareImageUploadRequest {
@@ -325,107 +324,42 @@ export async function generateRunwareVideo(
       `Using model AIR identifier: ${apiModel} for internal model ID: ${model}`
     );
 
-    // Convert resolution to width/height based on model requirements
+    // Convert resolution to width/height
+    // Resolution formats: "WxH (description)", "Np (aspect)", or "Np"
     let width = 1280;
     let height = 720;
 
-    // Handle Sora resolution formats (e.g., "1792x1024 (7:4)", "1280x720 (16:9)")
-    if ((model === "sora-2" || model === "sora-2-pro-720p") && resolution) {
-      // Parse resolution format like "1792x1024 (7:4)"
-      const match = resolution.match(/^(\d+)x(\d+)/);
-      if (match) {
-        width = parseInt(match[1], 10);
-        height = parseInt(match[2], 10);
-        console.log(`Parsed Sora resolution: ${width}x${height}`);
+    if (resolution) {
+      // 1. Try explicit WxH format first (e.g., "1920x1080 (1080p)", "1792x1024 (7:4)")
+      const wxhMatch = resolution.match(/^(\d+)x(\d+)/);
+      if (wxhMatch) {
+        width = parseInt(wxhMatch[1], 10);
+        height = parseInt(wxhMatch[2], 10);
+        console.log(`Parsed WxH resolution: ${width}x${height}`);
       }
-    }
-    // Handle MiniMax Hailuo resolution formats (e.g., "1920x1080 (16:9 Standard / Landscape)")
-    else if (model === "minimax-hailuo-02" && resolution) {
-      // Parse resolution format like "1920x1080 (16:9 Standard / Landscape)"
-      const match = resolution.match(/^(\d+)x(\d+)/);
-      if (match) {
-        width = parseInt(match[1], 10);
-        height = parseInt(match[2], 10);
-        console.log(`Parsed MiniMax resolution: ${width}x${height}`);
-      }
-    }
-    // Handle LTX resolution formats (e.g., "1920x1080 (1080p)", "2560x1440 (1440p)", "3840x2160 (4K)")
-    else if ((model === "ltx-2-fast" || model === "ltx-2-pro") && resolution) {
-      // Parse resolution format like "1920x1080 (1080p)"
-      const match = resolution.match(/^(\d+)x(\d+)/);
-      if (match) {
-        width = parseInt(match[1], 10);
-        height = parseInt(match[2], 10);
-        console.log(`Parsed LTX resolution: ${width}x${height}`);
-      }
-    }
-    // Handle Veo 3.1 resolution formats (e.g., "1080p (16:9)")
-    else if (isVeo31Model(model) && resolution) {
-      if (resolution.includes("1080p")) {
-        if (resolution.includes("9:16")) {
-          width = 720;
-          height = 1280;
-        } else {
-          // Default to 16:9
-          width = 1280;
-          height = 720;
+      // 2. Handle "Np (aspect)" format (e.g., "1080p (16:9)", "720p (9:16)")
+      // Used by Google Veo models
+      else if (resolution.match(/^\d+p\s*\(/)) {
+        const isPortrait = resolution.includes("9:16");
+        if (resolution.includes("1080p")) {
+          width = isPortrait ? 720 : 1280;
+          height = isPortrait ? 1280 : 720;
+        } else if (resolution.includes("720p")) {
+          width = isPortrait ? 720 : 1280;
+          height = isPortrait ? 1280 : 720;
         }
-      } else if (resolution.includes("720p")) {
-        if (resolution.includes("9:16")) {
-          width = 720;
-          height = 1280;
+        console.log(`Parsed aspect resolution: ${width}x${height}`);
+      }
+      // 3. Standard label mapping (e.g., "1080p", "720p", "480p")
+      else if (resolution === "1080p") {
+        // ByteDance Seedance models use 1088 height for 1080p
+        if (apiModel.startsWith("bytedance:")) {
+          width = 1920;
+          height = 1088;
         } else {
-          // Default to 16:9
-          width = 1280;
-          height = 720;
+          width = 1920;
+          height = 1080;
         }
-      }
-    }
-    // Wan 2.2 A14B model (runware:200@6) requires specific exact dimensions
-    else if (apiModel === "runware:200@6") {
-      // Wan 2.2 A14B supports specific dimensions as listed in the error message
-      if (resolution === "480p") {
-        // Use 16:9 landscape format for 480p
-        width = 848;
-        height = 480;
-      } else if (resolution === "720p") {
-        // Use 16:9 landscape format for 720p
-        width = 1280;
-        height = 720;
-      } else {
-        // Default to 720p if not specified
-        width = 1280;
-        height = 720;
-      }
-    }
-    // ByteDance models (Seedance) use specific resolutions
-    // Support both standard formats (720p, 1080p) and explicit WxH format
-    else if (apiModel?.startsWith("bytedance:")) {
-      // Try to parse as explicit WxH format first
-      const explicitMatch = resolution?.match(/^(\d+)x(\d+)/);
-      if (explicitMatch) {
-        width = parseInt(explicitMatch[1], 10);
-        height = parseInt(explicitMatch[2], 10);
-        console.log(`Parsed ByteDance explicit resolution: ${width}x${height}`);
-      } else if (resolution === "1080p") {
-        width = 1920;
-        height = 1088;
-      } else if (resolution === "720p") {
-        width = 1280;
-        height = 720;
-      }
-    }
-    // Standard resolution mapping for other models
-    else {
-      // Try to parse as explicit WxH format first (handles any "WxH (description)" format)
-      const explicitMatch = resolution?.match(/^(\d+)x(\d+)/);
-      if (explicitMatch) {
-        width = parseInt(explicitMatch[1], 10);
-        height = parseInt(explicitMatch[2], 10);
-        console.log(`Parsed explicit resolution: ${width}x${height}`);
-      } else if (resolution === "1080p") {
-        width = 1920;
-        height = 1080;
       } else if (resolution === "768p") {
         width = 1366;
         height = 768;
@@ -438,30 +372,11 @@ export async function generateRunwareVideo(
       }
     }
 
-    // Determine FPS based on model requirements
-    // Some models (Vidu, PixVerse) don't support FPS parameter at all
-    // ByteDance (Seedance) models require FPS 24
-    // Lightricks (LTX) models require FPS 25
-    // Other models that support FPS typically use 24
-    const supportsFps =
-      !apiModel.startsWith("vidu:") && !apiModel.startsWith("pixverse:");
-    let fps: number | undefined;
-
-    if (supportsFps) {
-      // Use FPS from model config if specified, otherwise use provider defaults
-      if (modelConfig.fps !== undefined) {
-        fps = modelConfig.fps;
-      } else if (apiModel.startsWith("bytedance:")) {
-        // Seedance models require FPS 24
-        fps = 24;
-      } else if (apiModel.startsWith("lightricks:")) {
-        // LTX models require FPS 25
-        fps = 25;
-      } else {
-        // Default to 24 for other models that support FPS
-        fps = 24;
-      }
-    }
+    // Determine FPS based on model config
+    // Models with supportsFps=false (Vidu, PixVerse, xAI, Runway) reject the FPS parameter
+    // Other models use the fps value from config, or skip if not specified
+    const supportsFps = modelConfig.supportsFps !== false;
+    const fps = supportsFps ? modelConfig.fps : undefined;
 
     // Build request body with optional parameters
     const requestBody: RunwareVideoRequest = {
@@ -495,36 +410,25 @@ export async function generateRunwareVideo(
       };
     }
 
-    // Add provider settings for audio generation
-    // Explicitly set generateAudio for models that support it to ensure consistent behavior
-    if (isVeo31Model(model)) {
+    // Add provider settings based on model config
+    // providerAudioKey tells us which provider key to use for generateAudio toggle
+    if (modelConfig.providerAudioKey) {
       requestBody.providerSettings = {
         ...requestBody.providerSettings,
-        google: {
+        [modelConfig.providerAudioKey]: {
           generateAudio: generateAudio,
         },
       };
     }
 
-    // Add provider settings for LTX models
-    if (model === "ltx-2-fast" || model === "ltx-2-pro") {
-      requestBody.providerSettings = {
-        ...requestBody.providerSettings,
-        lightricks: {
-          generateAudio: generateAudio,
-        },
-      };
-    }
-
-    // Add provider settings for ByteDance (Seedance) models
+    // Add ByteDance-specific provider settings (cameraFixed)
     if (apiModel.startsWith("bytedance:")) {
-      // Initialize providerSettings if not already set
       if (!requestBody.providerSettings) {
         requestBody.providerSettings = {};
       }
-      // Merge ByteDance settings without overwriting existing provider settings
       requestBody.providerSettings.bytedance = {
-        cameraFixed: false, // Default setting for ByteDance models
+        ...requestBody.providerSettings.bytedance,
+        cameraFixed: false,
       };
     }
 
