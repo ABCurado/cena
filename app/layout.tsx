@@ -42,6 +42,7 @@ export default function RootLayout({
                 <nav className="flex items-center gap-1">
                   <NavLink href="/">Home</NavLink>
                   <NavLink href="/workspaces">Workspaces</NavLink>
+                  <NavLink href="/pricing">Pricing</NavLink>
                 </nav>
               </div>
               <div className="flex items-center gap-2 sm:gap-4">
