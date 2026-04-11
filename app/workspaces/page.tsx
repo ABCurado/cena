@@ -238,11 +238,12 @@ export default function WorkspacesPage() {
   // Show disabled state if no organization
   if (isLoaded && !organization) {
     return (
-      <div className="container mx-auto py-8 px-4">
+      <div className="min-h-screen bg-background bg-noise">
+      <div className="container mx-auto py-6 sm:py-8 px-4">
         <div className="flex items-center justify-between mb-8">
           <div>
-            <h1 className="text-4xl font-bold mb-2">Film Projects</h1>
-            <p className="text-muted-foreground">
+            <h1 className="text-2xl sm:text-3xl font-bold mb-1">Film Projects</h1>
+            <p className="text-sm text-muted-foreground">
               Organize your videos into workspaces with consistent styles and
               characters
             </p>
@@ -292,21 +293,23 @@ export default function WorkspacesPage() {
           </div>
         </div>
       </div>
+      </div>
     );
   }
 
   return (
-    <div className="container mx-auto py-8 px-4">
-      <div className="flex items-center justify-between mb-8">
+    <div className="min-h-screen bg-background bg-noise">
+    <div className="container mx-auto py-6 sm:py-8 px-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
-          <h1 className="text-4xl font-bold mb-2">Film Projects</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl sm:text-3xl font-bold mb-1">Film Projects</h1>
+          <p className="text-sm text-muted-foreground">
             Organize your videos into workspaces with consistent styles and
             characters
           </p>
         </div>
         {!showCreateForm && organization && (
-          <Button onClick={() => setShowCreateForm(true)}>
+          <Button onClick={() => setShowCreateForm(true)} size="sm">
             + New Workspace
           </Button>
         )}
@@ -418,19 +421,38 @@ export default function WorkspacesPage() {
       )}
 
       {isLoading || !isLoaded ? (
-        <div className="text-center py-12">
-          <p className="text-muted-foreground">Loading workspaces...</p>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[1, 2, 3].map((i) => (
+            <Card key={i} className="h-[320px] flex flex-col animate-pulse">
+              <CardHeader className="flex-shrink-0">
+                <div className="w-full h-32 bg-muted rounded-md mb-2" />
+                <div className="h-6 bg-muted rounded w-3/4" />
+              </CardHeader>
+              <CardContent className="flex-1 flex flex-col justify-between">
+                <div className="space-y-2">
+                  <div className="h-4 bg-muted rounded w-full" />
+                  <div className="h-4 bg-muted rounded w-2/3" />
+                </div>
+                <div className="h-4 bg-muted rounded w-20" />
+              </CardContent>
+            </Card>
+          ))}
         </div>
       ) : !organization ? (
         null // Already handled in the disabled state above
       ) : workspaces.length === 0 ? (
-        <div className="text-center py-12">
-          <p className="text-muted-foreground mb-4">
-            No workspaces yet. Create your first film project!
+        <div className="flex flex-col items-center justify-center py-16 px-4">
+          <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-secondary to-muted flex items-center justify-center mb-6">
+            <span className="text-4xl">🎬</span>
+          </div>
+          <h3 className="text-xl font-semibold mb-2">No workspaces yet</h3>
+          <p className="text-muted-foreground text-center max-w-md mb-6">
+            Create your first film project to organize videos into scenes with
+            consistent styles, characters, and prompt templates.
           </p>
           {!showCreateForm && (
-            <Button onClick={() => setShowCreateForm(true)}>
-              + Create Workspace
+            <Button size="lg" onClick={() => setShowCreateForm(true)}>
+              + Create Your First Workspace
             </Button>
           )}
         </div>
@@ -447,6 +469,7 @@ export default function WorkspacesPage() {
           ))}
         </div>
       )}
+    </div>
     </div>
   );
 }

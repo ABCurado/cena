@@ -274,7 +274,7 @@ export function SceneSelector({
 
   return (
     <div className="border-b mb-8">
-      <div className="relative z-10 flex items-center gap-2 overflow-x-auto pb-2">
+      <div className="relative z-10 flex items-center gap-2 overflow-x-auto pb-3 scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-600">
         {/* Scene Tabs with drag-and-drop */}
         <Reorder.Group
           axis="x"
@@ -331,10 +331,10 @@ export function SceneSelector({
                 <div className="relative flex items-center gap-1 group">
                   <button
                     onClick={() => onSceneSelect(scene.id)}
-                    className={`px-4 py-2 rounded-lg transition-colors whitespace-nowrap ${
+                    className={`px-4 py-2 rounded-lg transition-all duration-150 whitespace-nowrap text-sm ${
                       currentSceneId === scene.id
-                        ? "bg-primary text-primary-foreground font-medium"
-                        : "bg-secondary hover:bg-secondary/80"
+                        ? "bg-primary text-primary-foreground font-medium shadow-sm"
+                        : "bg-secondary/60 hover:bg-secondary text-muted-foreground hover:text-foreground"
                     } ${
                       scene.is_special === 1 ? "ring-1 ring-yellow-400" : ""
                     }`}
@@ -342,8 +342,8 @@ export function SceneSelector({
                     {scene.name}
                     {scene.video_count !== undefined &&
                       scene.video_count > 0 && (
-                        <span className="ml-2 text-xs opacity-70">
-                          ({scene.video_count})
+                        <span className={`ml-1.5 text-xs ${currentSceneId === scene.id ? "opacity-70" : "text-muted-foreground/60"}`}>
+                          {scene.video_count}
                         </span>
                       )}
                   </button>

@@ -6,6 +6,74 @@
 import { generateRunwareVideo } from "../lib/services/runware";
 import { ImageInput, VideoModel } from "../lib/services/types";
 
+/**
+ * Classify an error message into a category for the generation_errors table
+ */
+function classifyError(message: string): string {
+  const lower = message.toLowerCase();
+  if (
+    lower.includes("timed out") ||
+    lower.includes("timeout")
+  )
+    return "timeout";
+  if (
+    lower.includes("content") ||
+    lower.includes("moderation") ||
+    lower.includes("flagged") ||
+    lower.includes("rejected") ||
+    lower.includes("auditsubmitillegal")
+  )
+    return "content_moderation";
+  if (
+    lower.includes("model configuration not found") ||
+    lower.includes("not configured")
+  )
+    return "config_error";
+  if (
+    lower.includes("responded with an error") ||
+    lower.includes("provider")
+  )
+    return "provider_error";
+  if (lower.includes("runware api error") || lower.includes("invalid"))
+    return "api_error";
+  return "system_error";
+}
+
+/**
+ * Log an error to the generation_errors table
+ */
+async function logErrorToDb(
+  db: D1Database,
+  opts: {
+    taskId?: string;
+    userId?: string;
+    errorMessage: string;
+    model?: string;
+    source: string;
+  }
+): Promise<void> {
+  try {
+    const errorType = classifyError(opts.errorMessage);
+    await db
+      .prepare(
+        `INSERT INTO generation_errors (task_id, user_id, error_type, error_message, model, source, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        opts.taskId || null,
+        opts.userId || null,
+        errorType,
+        opts.errorMessage,
+        opts.model || null,
+        opts.source,
+        Date.now()
+      )
+      .run();
+  } catch (logErr) {
+    console.error("[ErrorLog] Failed to write to generation_errors:", logErr);
+  }
+}
+
 interface Env {
   DB: D1Database;
   R2_BUCKET: R2Bucket;
@@ -185,6 +253,11 @@ export default {
         "[Cron] ❌ Failed to complete scheduled maintenance:",
         error
       );
+
+      await logErrorToDb(env.DB, {
+        errorMessage: `Scheduled maintenance failed: ${error instanceof Error ? error.message : "Unknown error"}`,
+        source: "cron",
+      });
     }
   },
 
@@ -406,12 +479,21 @@ async function processVideoTask(
     const errorMessage =
       error instanceof Error ? error.message : "Unknown error occurred";
 
+    // Log to centralized generation_errors table
+    await logErrorToDb(env.DB, {
+      taskId,
+      userId,
+      errorMessage,
+      model,
+      source: "queue_consumer",
+    });
+
     try {
       await env.DB.prepare(
-        `UPDATE video_tasks 
-         SET status = "failed", 
-             error_message = ?, 
-             updated_at = ? 
+        `UPDATE video_tasks
+         SET status = "failed",
+             error_message = ?,
+             updated_at = ?
          WHERE id = ?`
       )
         .bind(errorMessage, Date.now(), taskId)
@@ -423,6 +505,15 @@ async function processVideoTask(
         `[Queue Consumer] Failed to update task ${taskId} status:`,
         updateError
       );
+
+      // Log the DB update failure too
+      await logErrorToDb(env.DB, {
+        taskId,
+        userId,
+        errorMessage: `Failed to update task status: ${updateError instanceof Error ? updateError.message : "Unknown error"}`,
+        model,
+        source: "queue_consumer",
+      });
     }
 
     // Re-throw to trigger retry mechanism
@@ -471,19 +562,24 @@ async function checkAndFailStuckVideos(env: Env): Promise<void> {
         `[Cron] Marking task ${taskId} as failed (processing for ${elapsedMinutes} minutes)`
       );
 
+      const timeoutMessage = `Video generation timed out after ${elapsedMinutes} minutes`;
+
       await env.DB.prepare(
-        `UPDATE video_tasks 
-         SET status = "failed", 
-             error_message = ?, 
-             updated_at = ? 
+        `UPDATE video_tasks
+         SET status = "failed",
+             error_message = ?,
+             updated_at = ?
          WHERE id = ?`
       )
-        .bind(
-          `Video generation timed out after ${elapsedMinutes} minutes`,
-          now,
-          taskId
-        )
+        .bind(timeoutMessage, now, taskId)
         .run();
+
+      await logErrorToDb(env.DB, {
+        taskId,
+        userId: task.user_id as string,
+        errorMessage: timeoutMessage,
+        source: "cron",
+      });
 
       console.log(`[Cron] ✅ Task ${taskId} marked as failed`);
     }
@@ -493,6 +589,12 @@ async function checkAndFailStuckVideos(env: Env): Promise<void> {
     );
   } catch (error) {
     console.error("[Cron] Error checking stuck videos:", error);
+
+    await logErrorToDb(env.DB, {
+      errorMessage: `Stuck video check failed: ${error instanceof Error ? error.message : "Unknown error"}`,
+      source: "cron",
+    });
+
     throw error;
   }
 }
@@ -563,6 +665,13 @@ async function requeuePendingTasks(env: Env): Promise<number> {
         console.log(`[Requeue] ✅ Task ${taskId} re-queued successfully`);
       } catch (error) {
         console.error(`[Requeue] ❌ Failed to re-queue task ${taskId}:`, error);
+
+        await logErrorToDb(env.DB, {
+          taskId,
+          userId: task.user_id as string,
+          errorMessage: `Failed to re-queue task: ${error instanceof Error ? error.message : "Unknown error"}`,
+          source: "requeue",
+        });
       }
     }
 
@@ -573,6 +682,12 @@ async function requeuePendingTasks(env: Env): Promise<number> {
     return requeuedCount;
   } catch (error) {
     console.error("[Requeue] Error re-queuing pending tasks:", error);
+
+    await logErrorToDb(env.DB, {
+      errorMessage: `Requeue sweep failed: ${error instanceof Error ? error.message : "Unknown error"}`,
+      source: "requeue",
+    });
+
     throw error;
   }
 }

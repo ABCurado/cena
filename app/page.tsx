@@ -43,7 +43,7 @@ import { useEffect, useState } from "react";
 
 export default function Home() {
   const [prompt, setPrompt] = useState("");
-  const [selectedModel, setSelectedModel] = useState<VideoModel>("vidu-q2");
+  const [selectedModel, setSelectedModel] = useState<VideoModel>("vidu-q3");
   const [selectedResolution, setSelectedResolution] = useState<string>("1080p");
   const [selectedDuration, setSelectedDuration] = useState<number>(5);
   const [generateAudio, setGenerateAudio] = useState(false);
@@ -208,31 +208,11 @@ export default function Home() {
   };
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800">
-      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 lg:py-16">
+    <main className="min-h-screen bg-background bg-noise">
+      <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8">
         <div className="max-w-4xl mx-auto space-y-8">
-          {/* Header */}
-          <div className="text-center space-y-3 sm:space-y-4">
-            <div className="flex items-center justify-center gap-2">
-              <VideoIcon className="h-8 w-8 sm:h-10 sm:w-10 lg:h-12 lg:w-12 text-primary" />
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-slate-900 to-slate-600 dark:from-slate-100 dark:to-slate-400">
-                Cena
-              </h1>
-            </div>
-            <p className="text-base sm:text-lg lg:text-xl text-muted-foreground">
-              Create videos from text prompts using AI
-            </p>
-            <SignedOut>
-              <div className="mt-6 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
-                <p className="text-sm text-blue-700 dark:text-blue-300">
-                  Sign in to start creating videos
-                </p>
-              </div>
-            </SignedOut>
-          </div>
-
           {/* Main Card */}
-          <Card className="shadow-xl">
+          <Card className="shadow-warm-lg">
             <CardHeader>
               <CardTitle>Generate Video</CardTitle>
               <CardDescription>
@@ -407,7 +387,7 @@ export default function Home() {
                               disabled={
                                 isSubmitting || hasNativeAudio(selectedModel)
                               }
-                              className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                              className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
                             />
                             <label
                               htmlFor="generateAudio"
@@ -433,11 +413,11 @@ export default function Home() {
                       Prompt
                     </label>
                     <Button
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
                       onClick={handleFeelingLucky}
                       disabled={isGeneratingPrompt || isSubmitting}
-                      className="h-8 text-xs"
+                      className="h-8 text-xs border-dashed hover:border-primary hover:text-primary"
                     >
                       {isGeneratingPrompt ? (
                         <>
@@ -474,8 +454,8 @@ export default function Home() {
                     disabled={true}
                   />
                 </div>
-                <div className="p-4 bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-200 dark:border-amber-800">
-                  <p className="text-sm text-amber-700 dark:text-amber-300">
+                <div className="p-4 bg-primary/5 rounded-lg border border-primary/20">
+                  <p className="text-sm text-muted-foreground">
                     Sign in to start creating videos
                   </p>
                 </div>

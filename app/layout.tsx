@@ -11,6 +11,7 @@ import {
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import Link from "next/link";
+import { NavLink } from "@/components/NavLink";
 import { PostHogProvider } from "./providers";
 import PostHogPageView from "./PostHogPageView";
 import "./globals.css";
@@ -33,28 +34,18 @@ export default function RootLayout({
         <body className={inter.className}>
           <PostHogProvider>
           <PostHogPageView />
-          <header className="border-b bg-background">
-            <div className="container mx-auto px-4 py-3 sm:py-4 flex items-center justify-between">
-              <div className="flex items-center gap-3 sm:gap-6">
-                <Link href="/" className="flex items-center gap-2">
-                  <h1 className="text-xl font-bold">Cena</h1>
-                  <span className="hidden sm:inline text-sm text-muted-foreground">
-                    AI Video Generator
+          <header className="sticky top-0 z-50 border-b border-border/50 bg-background/80 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60">
+            <div className="container mx-auto px-4 py-3 flex items-center justify-between">
+              <div className="flex items-center gap-4 sm:gap-6">
+                <Link href="/" className="flex items-center gap-2 group">
+                  <span className="text-lg font-bold tracking-tight text-primary">Cena</span>
+                  <span className="hidden sm:inline text-[11px] text-muted-foreground/70 uppercase tracking-widest">
+                    Studio
                   </span>
                 </Link>
-                <nav className="hidden sm:flex items-center gap-4">
-                  <Link
-                    href="/"
-                    className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    Home
-                  </Link>
-                  <Link
-                    href="/workspaces"
-                    className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    Workspaces
-                  </Link>
+                <nav className="flex items-center gap-1">
+                  <NavLink href="/">Home</NavLink>
+                  <NavLink href="/workspaces">Workspaces</NavLink>
                 </nav>
               </div>
               <div className="flex items-center gap-2 sm:gap-4">

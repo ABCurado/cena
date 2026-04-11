@@ -33,38 +33,39 @@ export function WorkspaceCard({
 
   return (
     <Link href={`/workspaces/${workspace.id}`}>
-      <Card className="hover:shadow-lg transition-shadow cursor-pointer h-[320px] flex flex-col relative group">
-        <CardHeader className="flex-shrink-0">
+      <Card className="hover:shadow-warm-xl transition-all duration-200 cursor-pointer h-[320px] flex flex-col relative group hover:-translate-y-1">
+        <CardHeader className="flex-shrink-0 pb-3">
           {workspace.thumbnail_key ? (
-            <div className="w-full h-32 bg-muted rounded-md mb-2 overflow-hidden">
+            <div className="w-full h-36 bg-muted rounded-lg mb-3 overflow-hidden">
               <Image
                 src={`/api/video/${encodeURIComponent(
                   workspace.thumbnail_key
                 )}`}
                 alt={workspace.name}
                 width={300}
-                height={128}
-                className="w-full h-full object-cover"
+                height={144}
+                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
               />
             </div>
           ) : (
-            <div className="w-full h-32 bg-muted rounded-md mb-2 flex items-center justify-center">
-              <span className="text-4xl">{workspace.emoji || "🎬"}</span>
+            <div className="w-full h-36 bg-gradient-to-br from-secondary to-muted rounded-lg mb-3 flex items-center justify-center">
+              <span className="text-5xl">{workspace.emoji || "🎬"}</span>
             </div>
           )}
-          <CardTitle className="line-clamp-2">{workspace.name}</CardTitle>
+          <CardTitle className="line-clamp-2 text-lg">{workspace.name}</CardTitle>
         </CardHeader>
-        <CardContent className="flex-1 flex flex-col justify-between">
+        <CardContent className="flex-1 flex flex-col justify-between pt-0">
           <div>
             {workspace.description && (
-              <p className="text-sm text-muted-foreground line-clamp-3 mb-2">
+              <p className="text-sm text-muted-foreground line-clamp-2 mb-2">
                 {workspace.description}
               </p>
             )}
           </div>
-          <div className="text-xs text-muted-foreground pt-2">
-            {workspace.video_count || 0} video
-            {workspace.video_count !== 1 ? "s" : ""}
+          <div className="flex items-center gap-2 text-xs text-muted-foreground pt-2">
+            <span className="inline-flex items-center gap-1 bg-secondary px-2 py-0.5 rounded-full">
+              🎥 {workspace.video_count || 0} video{workspace.video_count !== 1 ? "s" : ""}
+            </span>
           </div>
         </CardContent>
 

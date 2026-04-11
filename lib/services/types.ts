@@ -39,34 +39,45 @@ export interface VideoTask {
 
 /**
  * Supported AI models for video generation via Runware
+ *
+ * When adding/updating models:
+ * 1. Browse available models at https://runware.ai/models (filter by "Video")
+ * 2. Find the model's AIR code on its docs page (format: provider:id@version)
+ * 3. Add the model ID here and in AVAILABLE_MODELS below
+ * 4. Check the model's docs for supported resolutions, durations, FPS, and providerSettings
+ * 5. Update runware.ts if the model needs special resolution parsing or provider settings
  */
 export type VideoModel =
   // OpenAI Sora models
   | "sora-2"
   | "sora-2-pro-720p"
-  // Wan models
-  | "wan-2.5"
-  | "wan-2.2-a14b"
+  // Alibaba Wan models
+  | "wan-2.7"
   // MiniMax models
-  | "minimax-hailuo-02"
-  // Seedance models
-  | "seedance-1.0-pro"
+  | "minimax-hailuo-2.3"
+  // ByteDance Seedance models
   | "seedance-1.0-lite"
-  | "seedance-1.0-pro-fast"
+  | "seedance-1.5-pro"
   // Google Veo models
+  | "google-veo-3"
   | "google-veo-3.1"
   | "google-veo-3.1-fast"
+  | "google-veo-3.1-lite"
   // KlingAI models
-  | "klingai-2.5-turbo-pro"
-  | "klingai-2.1-master"
+  | "klingai-video-o3-pro"
+  | "klingai-video-o3-standard"
   // Vidu models
-  | "vidu-q2"
-  | "vidu-q2-turbo"
+  | "vidu-q3"
+  | "vidu-q3-turbo"
   // Lightricks LTX models
-  | "ltx-2-fast"
-  | "ltx-2-pro"
+  | "ltx-2.3"
+  | "ltx-2.3-fast"
   // PixVerse models
-  | "pixverse-5";
+  | "pixverse-5.6"
+  // xAI Grok models
+  | "grok-imagine-video"
+  // Runway models
+  | "runway-gen-4.5";
 
 /**
  * Image purpose for video generation
@@ -87,23 +98,34 @@ export interface ImageWithPurpose {
 
 /**
  * Model configuration with pricing and options
+ *
+ * When adding a new model, check the Runware docs for:
+ * - apiModel: The AIR identifier (provider:id@version) from the model's doc page
+ * - fps: Required FPS value, or omit to skip sending FPS (some models reject it)
+ * - supportsFps: Set to false for models that don't accept FPS parameter (e.g., Vidu, PixVerse)
+ * - hasNativeAudio: true if audio is always generated and cannot be disabled
+ * - providerAudioKey: The key in providerSettings to control generateAudio (e.g., "google", "lightricks")
+ * - supportsFrameImages/supportsStyleReferences: Check model docs for input capabilities
  */
 export interface ModelConfig {
   id: VideoModel;
-  apiModel: string; // The actual model AIR identifier for Runware API
+  apiModel: string; // The AIR identifier for Runware API (format: provider:id@version)
   name: string;
   description: string;
   badge: string;
-  price: number;
+  price: number; // Approximate cost per generation in USD (verify at https://runware.ai/models)
   resolution: string;
   duration: number;
   resolutionOptions: string[];
   durationOptions: number[];
-  fps?: number; // Frames per second (optional, automatically set by provider if not specified)
-  preferred?: boolean; // Mark as preferred model for easier discovery
+  fps?: number; // Frames per second to send in request. Omit if model auto-detects or rejects FPS.
+  supportsFps?: boolean; // Whether model accepts FPS parameter (default: true). Set false for Vidu, PixVerse, etc.
+  preferred?: boolean; // Mark as preferred model for easier discovery in UI
   supportsStyleReferences?: boolean; // Whether model supports reference images with style type
-  supportsAudioGeneration?: boolean; // Whether model can generate audio
+  supportsAudioGeneration?: boolean; // Whether model can generate audio (user can toggle on/off)
   supportsFrameImages?: boolean; // Whether model supports first/last frame images
+  hasNativeAudio?: boolean; // Audio is always generated, cannot be disabled (e.g., Wan 2.7)
+  providerAudioKey?: string; // Key in providerSettings for { generateAudio } (e.g., "google", "lightricks")
 }
 
 /**
@@ -152,11 +174,25 @@ export interface ModelInfo {
 /**
  * Available models configuration with Runware
  *
- * AIR format: provider:id@version
- * Providers: openai, runware, minimax, bytedance, google, klingai, vidu, pixverse
+ * HOW TO UPDATE MODELS:
+ * 1. Browse models at https://runware.ai/models (filter by "Video")
+ * 2. Each model page shows the AIR identifier (format: provider:id@version)
+ * 3. Check supported: resolutions, durations, FPS, audio, frame images, references
+ * 4. Check providerSettings on the provider page (e.g., /docs/providers/google)
+ * 5. Set supportsFps=false for models that reject FPS (Vidu, PixVerse, xAI, Runway)
+ * 6. Set providerAudioKey for models that use providerSettings.X.generateAudio
+ * 7. Set hasNativeAudio=true for models where audio is always on (Wan, Grok, Kling O3)
+ * 8. Update the VideoModel type union above when adding/removing model IDs
+ * 9. Update runware.ts if the model needs custom resolution parsing or provider settings
+ *
+ * AIR identifier format: provider:id@version (or provider:name@version for newer models)
+ * Providers: openai, alibaba, minimax, bytedance, google, klingai, vidu, lightricks,
+ *            pixverse, xai, runway, prunaai
+ *
+ * Last verified: April 2026
  */
 export const AVAILABLE_MODELS: ModelConfig[] = [
-  // OpenAI Sora models
+  // ─── OpenAI Sora ───────────────────────────────────────────────
   {
     id: "sora-2",
     apiModel: "openai:3@1",
@@ -169,7 +205,6 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     resolutionOptions: ["1280x720 (16:9)"],
     durationOptions: [4, 8, 12],
     fps: 30,
-    preferred: true,
     supportsStyleReferences: false,
     supportsAudioGeneration: true,
     supportsFrameImages: false,
@@ -190,62 +225,56 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     supportsAudioGeneration: true,
     supportsFrameImages: false,
   },
-  // Wan models
+
+  // ─── Alibaba Wan ───────────────────────────────────────────────
+  // Docs: https://runware.ai/docs/models/alibaba-wan2-7
   {
-    id: "wan-2.5",
-    apiModel: "runware:201@1",
-    name: "Wan 2.5",
-    description: "Advanced text/image-to-video with native audio - 1080p, 5s",
+    id: "wan-2.7",
+    apiModel: "alibaba:wan@2.7",
+    name: "Wan 2.7",
+    description: "Multi-shot storytelling with native audio, auto-dubbing - 1080p, 5s",
     badge: "🎵",
-    price: 0.738,
+    price: 0.75,
     resolution: "1080p",
     duration: 5,
-    resolutionOptions: ["1080p"],
+    resolutionOptions: ["720p", "1080p"],
     durationOptions: [5],
-    supportsStyleReferences: false,
-    supportsAudioGeneration: true, // Native audio, always generated
-    supportsFrameImages: false,
+    fps: 30,
+    hasNativeAudio: true,
+    supportsStyleReferences: true,
+    supportsAudioGeneration: true,
+    supportsFrameImages: true,
   },
+
+  // ─── MiniMax ───────────────────────────────────────────────────
+  // Docs: https://runware.ai/docs/models/minimax-hailuo-2-3
   {
-    id: "wan-2.2-a14b",
-    apiModel: "runware:200@6",
-    name: "Wan 2.2 A14B",
-    description: "Cinematic video with MoE model - 720p",
-    badge: "🎞️",
-    price: 0.4,
-    resolution: "720p",
-    duration: 8,
-    resolutionOptions: ["480p", "720p"],
-    durationOptions: [8],
-    supportsStyleReferences: false,
-    supportsAudioGeneration: false,
-    supportsFrameImages: false,
-  },
-  // MiniMax models
-  {
-    id: "minimax-hailuo-02",
-    apiModel: "minimax:3@1",
-    name: "MiniMax Hailuo 02",
-    description: "Dynamic theatrical visuals - 1080p, 6s only",
+    id: "minimax-hailuo-2.3",
+    apiModel: "minimax:4@1",
+    name: "MiniMax Hailuo 2.3",
+    description: "Cinematic storytelling with lifelike physics - 1080p, 6-10s",
     badge: "🌊",
     price: 0.49,
     resolution: "1920x1080",
     duration: 6,
     resolutionOptions: [
-      "1920x1080 (16:9 Standard / Landscape)",
-      "1366x768 (16:9 Standard / Landscape)",
+      "1920x1080 (16:9 Landscape)",
+      "1366x768 (16:9 Landscape)",
     ],
-    durationOptions: [6],
+    durationOptions: [6, 10],
+    fps: 25,
     supportsStyleReferences: false,
     supportsAudioGeneration: false,
     supportsFrameImages: true,
   },
-  // Seedance models
+
+  // ─── ByteDance Seedance ────────────────────────────────────────
+  // Docs: https://runware.ai/docs/providers/bytedance
   {
     id: "seedance-1.0-lite",
     apiModel: "bytedance:1@1",
     name: "Seedance 1.0 Lite",
-    description: "Fast, efficient video creation - 720p/1080p, 3-12s",
+    description: "Fast, budget-friendly video creation - 720p/1080p, 3-12s",
     badge: "🌱",
     price: 0.143,
     resolution: "720p",
@@ -258,40 +287,47 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     supportsFrameImages: false,
   },
   {
-    id: "seedance-1.0-pro",
-    apiModel: "bytedance:2@1",
-    name: "Seedance 1.0 Pro",
-    description: "Advanced smooth video - 1080p, 5-10s",
+    id: "seedance-1.5-pro",
+    apiModel: "bytedance:seedance@1.5-pro",
+    name: "Seedance 1.5 Pro",
+    description: "Joint audio-video model with lip sync & multilingual - 1080p, 3-12s",
     badge: "🌿",
-    price: 0.484,
+    price: 0.50,
     resolution: "1080p",
     duration: 6,
-    resolutionOptions: ["1080p"],
+    resolutionOptions: ["720p", "1080p"],
     durationOptions: [3, 6, 12],
-    preferred: true,
-    supportsStyleReferences: false,
-    supportsAudioGeneration: false,
-    supportsFrameImages: false,
-  },
-  {
-    id: "seedance-1.0-pro-fast",
-    apiModel: "bytedance:2@2",
-    name: "Seedance 1.0 Pro Fast",
-    description:
-      "Accelerated Pro version with high visual quality - 1248x704, 5-10s",
-    badge: "⚡",
-    price: 0.3177,
-    resolution: "1248x704",
-    duration: 5,
-    resolutionOptions: ["1248x704"],
-    durationOptions: [5, 10],
     fps: 24,
     preferred: true,
+    hasNativeAudio: true,
     supportsStyleReferences: false,
-    supportsAudioGeneration: false,
-    supportsFrameImages: false,
+    supportsAudioGeneration: true,
+    supportsFrameImages: true,
   },
-  // Google Veo models
+
+  // ─── Google Veo ────────────────────────────────────────────────
+  // Docs: https://runware.ai/docs/providers/google
+  {
+    id: "google-veo-3",
+    apiModel: "google:3@0",
+    name: "Google Veo 3",
+    description: "State-of-the-art with native dialogue, effects & music - 1080p, 8s",
+    badge: "🏆",
+    price: 3.2,
+    resolution: "1080p",
+    duration: 8,
+    resolutionOptions: [
+      "1080p (16:9)",
+      "1080p (9:16)",
+      "720p (16:9)",
+      "720p (9:16)",
+    ],
+    durationOptions: [8],
+    providerAudioKey: "google",
+    supportsStyleReferences: true,
+    supportsAudioGeneration: true,
+    supportsFrameImages: true,
+  },
   {
     id: "google-veo-3.1",
     apiModel: "google:3@2",
@@ -308,6 +344,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
       "720p (9:16)",
     ],
     durationOptions: [8],
+    providerAudioKey: "google",
     supportsStyleReferences: true,
     supportsAudioGeneration: true,
     supportsFrameImages: true,
@@ -329,81 +366,116 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     ],
     durationOptions: [8],
     preferred: true,
+    providerAudioKey: "google",
     supportsStyleReferences: true,
     supportsAudioGeneration: true,
     supportsFrameImages: true,
   },
-  // KlingAI models
   {
-    id: "klingai-2.5-turbo-pro",
-    apiModel: "klingai:6@1",
-    name: "KlingAI 2.5 Turbo Pro",
-    description: "Turbocharged cinematic video - 1080p, 5-10s",
-    badge: "⚡",
+    id: "google-veo-3.1-lite",
+    apiModel: "google:veo@3.1-lite",
+    name: "Google Veo 3.1 Lite",
+    description: "Budget Veo with native audio - 720p/1080p, 4-8s",
+    badge: "💡",
     price: 0.35,
     resolution: "1080p",
-    duration: 5,
-    resolutionOptions: ["1080p"],
-    durationOptions: [5, 10],
+    duration: 8,
+    resolutionOptions: [
+      "1080p (16:9)",
+      "1080p (9:16)",
+      "720p (16:9)",
+      "720p (9:16)",
+    ],
+    durationOptions: [4, 6, 8],
+    preferred: true,
+    providerAudioKey: "google",
     supportsStyleReferences: false,
-    supportsAudioGeneration: false,
+    supportsAudioGeneration: true,
     supportsFrameImages: false,
   },
+
+  // ─── KlingAI ───────────────────────────────────────────────────
+  // Docs: https://runware.ai/docs/providers/klingai
   {
-    id: "klingai-2.1-master",
-    apiModel: "klingai:5@3",
-    name: "KlingAI 2.1 Master",
-    description: "Best-in-class coherence & photorealism - 1080p, 5-10s",
-    badge: "👑",
-    price: 0.924,
+    id: "klingai-video-o3-standard",
+    apiModel: "klingai:kling-video@o3-standard",
+    name: "Kling VIDEO O3 Standard",
+    description: "Cost-efficient HD with native audio & multi-prompt - 1080p, 3-15s",
+    badge: "⚡",
+    price: 0.40,
     resolution: "1080p",
     duration: 5,
     resolutionOptions: ["1080p"],
-    durationOptions: [5, 10],
-    supportsStyleReferences: false,
-    supportsAudioGeneration: false,
-    supportsFrameImages: false,
+    durationOptions: [3, 5, 10, 15],
+    fps: 30,
+    preferred: true,
+    hasNativeAudio: true,
+    supportsStyleReferences: true,
+    supportsAudioGeneration: true,
+    supportsFrameImages: true,
   },
-  // Vidu models
   {
-    id: "vidu-q2",
-    apiModel: "vidu:3@1",
-    name: "Vidu Q2 Pro",
-    description: "High-fidelity video with cinematic motion range - 1080p, 8s",
+    id: "klingai-video-o3-pro",
+    apiModel: "klingai:kling-video@o3-pro",
+    name: "Kling VIDEO O3 Pro",
+    description: "Pro-grade detail & motion realism with native audio - 1080p, 3-15s",
+    badge: "👑",
+    price: 1.0,
+    resolution: "1080p",
+    duration: 5,
+    resolutionOptions: ["1080p"],
+    durationOptions: [3, 5, 10, 15],
+    fps: 30,
+    hasNativeAudio: true,
+    supportsStyleReferences: true,
+    supportsAudioGeneration: true,
+    supportsFrameImages: true,
+  },
+
+  // ─── Vidu ──────────────────────────────────────────────────────
+  // Docs: https://runware.ai/docs/providers/vidu
+  // Note: Vidu models do NOT support FPS parameter
+  {
+    id: "vidu-q3",
+    apiModel: "vidu:4@1",
+    name: "Vidu Q3",
+    description: "Multimodal video with native audio & multi-shot - 1080p, 8s",
     badge: "📹",
     price: 0.55,
     resolution: "1080p",
     duration: 8,
     resolutionOptions: ["1080p"],
     durationOptions: [8],
+    supportsFps: false,
     preferred: true,
     supportsStyleReferences: false,
-    supportsAudioGeneration: false,
-    supportsFrameImages: false,
+    supportsAudioGeneration: true,
+    supportsFrameImages: true,
   },
   {
-    id: "vidu-q2-turbo",
-    apiModel: "vidu:3@2",
-    name: "Vidu Q2 Turbo",
-    description: "Fast Q2 with reduced generation time - 720p, 8s",
+    id: "vidu-q3-turbo",
+    apiModel: "vidu:4@2",
+    name: "Vidu Q3 Turbo",
+    description: "Speed-optimized with synchronized audio - 720p, 8s",
     badge: "⚡",
-    price: 0.165,
+    price: 0.18,
     resolution: "720p",
     duration: 8,
     resolutionOptions: ["720p"],
     durationOptions: [8],
-    // Vidu models don't support FPS parameter
+    supportsFps: false,
     supportsStyleReferences: false,
-    supportsAudioGeneration: false,
+    supportsAudioGeneration: true,
     supportsFrameImages: false,
   },
-  // Lightricks LTX models
+
+  // ─── Lightricks LTX ───────────────────────────────────────────
+  // Docs: https://runware.ai/docs/providers/lightricks
   {
-    id: "ltx-2-fast",
-    apiModel: "lightricks:2@1",
-    name: "LTX-2 Fast",
-    description:
-      "Fast video generation with high visual fidelity - 1080p/1440p/4K, 6-20s",
+    id: "ltx-2.3-fast",
+    apiModel: "lightricks:ltx@2.3-fast",
+    name: "LTX-2.3 Fast",
+    description: "22B model with synchronized audio, rapid generation - 1080p, 6-20s",
     badge: "⚡",
     price: 0.24,
     resolution: "1920x1080",
@@ -414,16 +486,18 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
       "3840x2160 (4K)",
     ],
     durationOptions: [6, 8, 10, 20],
+    fps: 25,
+    preferred: true,
+    providerAudioKey: "lightricks",
     supportsStyleReferences: false,
     supportsAudioGeneration: true,
     supportsFrameImages: false,
   },
   {
-    id: "ltx-2-pro",
-    apiModel: "lightricks:2@0",
-    name: "LTX-2 Pro",
-    description:
-      "Professional-grade video with advanced features - 1080p/1440p/4K, 6-10s",
+    id: "ltx-2.3",
+    apiModel: "lightricks:ltx@2.3",
+    name: "LTX-2.3",
+    description: "22B pro-grade video with native audio - 1080p/1440p/4K, 6-10s",
     badge: "✨",
     price: 0.36,
     resolution: "1920x1080",
@@ -434,26 +508,71 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
       "3840x2160 (4K)",
     ],
     durationOptions: [6, 8, 10],
+    fps: 25,
+    providerAudioKey: "lightricks",
     supportsStyleReferences: false,
     supportsAudioGeneration: true,
     supportsFrameImages: false,
   },
-  // PixVerse models
+
+  // ─── PixVerse ──────────────────────────────────────────────────
+  // Docs: https://runware.ai/docs/models/pixverse-v5-6
+  // Note: PixVerse models do NOT support FPS parameter
   {
-    id: "pixverse-5",
-    apiModel: "pixverse:1@5",
-    name: "PixVerse 5",
-    description:
-      "High-quality video with multiple aspect ratio support - 1080p, 5s",
+    id: "pixverse-5.6",
+    apiModel: "pixverse:1@7",
+    name: "PixVerse V5.6",
+    description: "Improved stability & motion clarity with audio - 1080p, 5s",
     badge: "🎨",
-    price: 0.299,
+    price: 0.30,
     resolution: "1080p",
     duration: 5,
     resolutionOptions: ["1080p"],
     durationOptions: [5],
+    supportsFps: false,
+    supportsStyleReferences: false,
+    supportsAudioGeneration: true,
+    supportsFrameImages: false,
+  },
+
+  // ─── xAI Grok ─────────────────────────────────────────────────
+  // Docs: https://runware.ai/docs/models/xai-grok-imagine-video
+  // Note: Grok models do NOT support FPS parameter
+  {
+    id: "grok-imagine-video",
+    apiModel: "xai:grok-imagine@video",
+    name: "Grok Imagine Video",
+    description: "Native audio video from text or images - 720p, 10s",
+    badge: "🤖",
+    price: 0.50,
+    resolution: "720p",
+    duration: 10,
+    resolutionOptions: ["720p"],
+    durationOptions: [10],
+    supportsFps: false,
+    hasNativeAudio: true,
+    supportsStyleReferences: false,
+    supportsAudioGeneration: true,
+    supportsFrameImages: true,
+  },
+
+  // ─── Runway ────────────────────────────────────────────────────
+  // Docs: https://runware.ai/docs/models/runway-gen-4-5
+  {
+    id: "runway-gen-4.5",
+    apiModel: "runway:1@2",
+    name: "Runway Gen-4.5",
+    description: "High visual fidelity & smooth motion from text or images - 1080p, 5-10s",
+    badge: "🎥",
+    price: 1.50,
+    resolution: "1080p",
+    duration: 5,
+    resolutionOptions: ["1080p"],
+    durationOptions: [5, 10],
+    supportsFps: false,
     supportsStyleReferences: false,
     supportsAudioGeneration: false,
-    supportsFrameImages: false,
+    supportsFrameImages: true,
   },
 ];
 
@@ -656,10 +775,11 @@ export function getTagInfo(
 }
 
 /**
- * Check if a model is Veo 3.1 (supports frame images and reference images)
+ * Check if a model is a Google Veo model (supports Google providerSettings)
  */
-export function isVeo31Model(model: VideoModel): boolean {
-  return model === "google-veo-3.1" || model === "google-veo-3.1-fast";
+export function isGoogleVeoModel(model: VideoModel): boolean {
+  const config = getModelConfig(model);
+  return config?.providerAudioKey === "google";
 }
 
 /**
@@ -690,5 +810,6 @@ export function supportsAudioGeneration(model: VideoModel): boolean {
  * Check if a model has native audio (always generates audio, cannot be disabled)
  */
 export function hasNativeAudio(model: VideoModel): boolean {
-  return model === "wan-2.5";
+  const config = getModelConfig(model);
+  return config?.hasNativeAudio ?? false;
 }
