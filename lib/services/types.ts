@@ -103,7 +103,7 @@ export interface ImageWithPurpose {
  * - fps: Required FPS value, or omit to skip sending FPS (some models reject it)
  * - supportsFps: Set to false for models that don't accept FPS parameter (e.g., Vidu, PixVerse)
  * - hasNativeAudio: true if audio is always generated and cannot be disabled
- * - providerAudioKey: The key in providerSettings to control generateAudio (e.g., "google", "lightricks")
+ * - providerAudioKey: The key in providerSettings to control generateAudio (e.g., "google")
  * - supportsFrameImages/supportsStyleReferences: Check model docs for input capabilities
  */
 export interface ModelConfig {
@@ -124,7 +124,7 @@ export interface ModelConfig {
   supportsAudioGeneration?: boolean; // Whether model can generate audio (user can toggle on/off)
   supportsFrameImages?: boolean; // Whether model supports first/last frame images
   hasNativeAudio?: boolean; // Audio is always generated, cannot be disabled (e.g., Wan 2.7)
-  providerAudioKey?: string; // Key in providerSettings for { generateAudio } (e.g., "google", "lightricks")
+  providerAudioKey?: string; // Key in providerSettings for { generateAudio } (e.g., "google")
   maxPromptLength?: number; // Maximum prompt length in characters (enforced by Runware per model)
 }
 
@@ -382,12 +382,16 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     id: "klingai-video-o3-standard",
     apiModel: "klingai:kling-video@o3-standard",
     name: "Kling VIDEO O3 Standard",
-    description: "Cost-efficient HD with native audio & multi-prompt - 1080p, 3-15s",
+    description: "Cost-efficient HD with native audio & multi-prompt - 720p, 3-15s",
     badge: "⚡",
     price: 0.40,
-    resolution: "1080p",
+    resolution: "1280x720",
     duration: 5,
-    resolutionOptions: ["1080p"],
+    resolutionOptions: [
+      "1280x720 (16:9)",
+      "720x1280 (9:16)",
+      "960x960 (1:1)",
+    ],
     durationOptions: [3, 5, 10, 15],
     fps: 30,
     preferred: true,
@@ -401,12 +405,16 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     id: "klingai-video-o3-pro",
     apiModel: "klingai:kling-video@o3-pro",
     name: "Kling VIDEO O3 Pro",
-    description: "Pro-grade detail & motion realism with native audio - 1080p, 3-15s",
+    description: "Pro-grade detail & motion realism with native audio - 720p, 3-15s",
     badge: "👑",
     price: 1.0,
-    resolution: "1080p",
+    resolution: "1280x720",
     duration: 5,
-    resolutionOptions: ["1080p"],
+    resolutionOptions: [
+      "1280x720 (16:9)",
+      "720x1280 (9:16)",
+      "960x960 (1:1)",
+    ],
     durationOptions: [3, 5, 10, 15],
     fps: 30,
     maxPromptLength: 2500,
