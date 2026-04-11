@@ -59,7 +59,6 @@ export type VideoModel =
   | "seedance-1.0-lite"
   | "seedance-1.5-pro"
   // Google Veo models
-  | "google-veo-3"
   | "google-veo-3.1"
   | "google-veo-3.1-fast"
   | "google-veo-3.1-lite"
@@ -126,7 +125,7 @@ export interface ModelConfig {
   supportsFrameImages?: boolean; // Whether model supports first/last frame images
   hasNativeAudio?: boolean; // Audio is always generated, cannot be disabled (e.g., Wan 2.7)
   providerAudioKey?: string; // Key in providerSettings for { generateAudio } (e.g., "google", "lightricks")
-  maxPromptLength?: number; // Max characters for positivePrompt (truncated before sending to API)
+  maxPromptLength?: number; // Maximum prompt length in characters (enforced by Runware per model)
 }
 
 /**
@@ -284,6 +283,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     resolutionOptions: ["720p", "1080p"],
     durationOptions: [3, 5, 6, 12],
     fps: 24,
+    maxPromptLength: 3000,
     supportsStyleReferences: false,
     supportsAudioGeneration: false,
     supportsFrameImages: false,
@@ -301,6 +301,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     durationOptions: [3, 6, 12],
     fps: 24,
     preferred: true,
+    maxPromptLength: 3000,
     hasNativeAudio: true,
     supportsStyleReferences: false,
     supportsAudioGeneration: true,
@@ -309,27 +310,6 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
 
   // ─── Google Veo ────────────────────────────────────────────────
   // Docs: https://runware.ai/docs/providers/google
-  {
-    id: "google-veo-3",
-    apiModel: "google:3@0",
-    name: "Google Veo 3",
-    description: "State-of-the-art with native dialogue, effects & music - 1080p, 8s",
-    badge: "🏆",
-    price: 3.2,
-    resolution: "1080p",
-    duration: 8,
-    resolutionOptions: [
-      "1080p (16:9)",
-      "1080p (9:16)",
-      "720p (16:9)",
-      "720p (9:16)",
-    ],
-    durationOptions: [8],
-    providerAudioKey: "google",
-    supportsStyleReferences: true,
-    supportsAudioGeneration: true,
-    supportsFrameImages: true,
-  },
   {
     id: "google-veo-3.1",
     apiModel: "google:3@2",
@@ -411,11 +391,11 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     durationOptions: [3, 5, 10, 15],
     fps: 30,
     preferred: true,
+    maxPromptLength: 2500,
     hasNativeAudio: true,
     supportsStyleReferences: true,
     supportsAudioGeneration: true,
     supportsFrameImages: true,
-    maxPromptLength: 2500,
   },
   {
     id: "klingai-video-o3-pro",
@@ -429,11 +409,11 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     resolutionOptions: ["1080p"],
     durationOptions: [3, 5, 10, 15],
     fps: 30,
+    maxPromptLength: 2500,
     hasNativeAudio: true,
     supportsStyleReferences: true,
     supportsAudioGeneration: true,
     supportsFrameImages: true,
-    maxPromptLength: 2500,
   },
 
   // ─── Vidu ──────────────────────────────────────────────────────
@@ -452,6 +432,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     durationOptions: [8],
     supportsFps: false,
     preferred: true,
+    maxPromptLength: 2000,
     supportsStyleReferences: false,
     supportsAudioGeneration: true,
     supportsFrameImages: true,
@@ -468,6 +449,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     resolutionOptions: ["720p"],
     durationOptions: [8],
     supportsFps: false,
+    maxPromptLength: 2000,
     supportsStyleReferences: false,
     supportsAudioGeneration: true,
     supportsFrameImages: false,
@@ -475,6 +457,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
 
   // ─── Lightricks LTX ───────────────────────────────────────────
   // Docs: https://runware.ai/docs/providers/lightricks
+  // Note: LTX does NOT support providerSettings — audio is always generated natively
   {
     id: "ltx-2.3-fast",
     apiModel: "lightricks:ltx@2.3-fast",
@@ -492,7 +475,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     durationOptions: [6, 8, 10, 20],
     fps: 25,
     preferred: true,
-    providerAudioKey: "lightricks",
+    hasNativeAudio: true,
     supportsStyleReferences: false,
     supportsAudioGeneration: true,
     supportsFrameImages: false,
@@ -513,7 +496,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     ],
     durationOptions: [6, 8, 10],
     fps: 25,
-    providerAudioKey: "lightricks",
+    hasNativeAudio: true,
     supportsStyleReferences: false,
     supportsAudioGeneration: true,
     supportsFrameImages: false,
@@ -534,6 +517,7 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     resolutionOptions: ["1080p"],
     durationOptions: [5],
     supportsFps: false,
+    maxPromptLength: 2048,
     supportsStyleReferences: false,
     supportsAudioGeneration: true,
     supportsFrameImages: false,
@@ -554,15 +538,16 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     resolutionOptions: ["720p"],
     durationOptions: [10],
     supportsFps: false,
+    maxPromptLength: 4000,
     hasNativeAudio: true,
     supportsStyleReferences: false,
     supportsAudioGeneration: true,
     supportsFrameImages: true,
-    maxPromptLength: 4000,
   },
 
   // ─── Runway ────────────────────────────────────────────────────
   // Docs: https://runware.ai/docs/models/runway-gen-4-5
+  // Note: Runway does NOT support 1920x1080. Use explicit WxH from supported list.
   {
     id: "runway-gen-4.5",
     apiModel: "runway:1@2",
@@ -572,9 +557,14 @@ export const AVAILABLE_MODELS: ModelConfig[] = [
     price: 1.50,
     resolution: "1280x720",
     duration: 5,
-    resolutionOptions: ["1280x720 (16:9)", "720x1280 (9:16)"],
+    resolutionOptions: [
+      "1280x720 (16:9)",
+      "720x1280 (9:16)",
+      "960x960 (1:1)",
+    ],
     durationOptions: [5, 10],
     supportsFps: false,
+    maxPromptLength: 1000,
     supportsStyleReferences: false,
     supportsAudioGeneration: false,
     supportsFrameImages: true,
