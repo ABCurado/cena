@@ -140,6 +140,18 @@ export default function WorkspaceDetailPage() {
     [workspaceId, currentSceneId]
   );
 
+  // Compute combined prompt length and model limit
+  const promptLimit = useMemo(() => {
+    const combined = [templatePrompt, customPrompt].filter(Boolean).join("\n").trim();
+    const config = AVAILABLE_MODELS.find((m) => m.id === selectedModel);
+    const maxLength = config?.maxPromptLength;
+    return {
+      length: combined.length,
+      maxLength,
+      isOver: maxLength != null && combined.length > maxLength,
+    };
+  }, [templatePrompt, customPrompt, selectedModel]);
+
   const handleTemplateSelect = (template: PromptTemplate) => {
     // Add template to selected list if not already selected
     if (!selectedTemplates.find((t) => t.id === template.id)) {
@@ -208,6 +220,15 @@ export default function WorkspaceDetailPage() {
         title: "Error",
         description:
           "Prompt is required (add templates or write a custom prompt)",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (promptLimit.isOver) {
+      toast({
+        title: "Prompt too long",
+        description: `${promptLimit.length} / ${promptLimit.maxLength} characters. Please shorten your prompt.`,
         variant: "destructive",
       });
       return;
@@ -567,12 +588,27 @@ export default function WorkspaceDetailPage() {
 
                 {/* Custom Prompt */}
                 <div className="mb-4">
-                  <label
-                    htmlFor="customPrompt"
-                    className="text-sm font-medium mb-2 block"
-                  >
-                    Your Custom Prompt
-                  </label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label
+                      htmlFor="customPrompt"
+                      className="text-sm font-medium"
+                    >
+                      Your Custom Prompt
+                    </label>
+                    {promptLimit.maxLength != null && (
+                      <span
+                        className={`text-xs tabular-nums ${
+                          promptLimit.isOver
+                            ? "text-destructive font-medium"
+                            : promptLimit.length > promptLimit.maxLength * 0.9
+                              ? "text-yellow-600 dark:text-yellow-400"
+                              : "text-muted-foreground"
+                        }`}
+                      >
+                        {promptLimit.length} / {promptLimit.maxLength}
+                      </span>
+                    )}
+                  </div>
                   <Textarea
                     id="customPrompt"
                     placeholder="Add your own details..."
@@ -580,8 +616,15 @@ export default function WorkspaceDetailPage() {
                     onChange={(e) => setCustomPrompt(e.target.value)}
                     rows={3}
                     disabled={isGenerating}
-                    className="resize-none overflow-y-auto"
+                    className={`resize-none overflow-y-auto ${
+                      promptLimit.isOver ? "border-destructive focus-visible:ring-destructive" : ""
+                    }`}
                   />
+                  {promptLimit.isOver && (
+                    <p className="text-xs text-destructive mt-1">
+                      Prompt exceeds {promptLimit.maxLength} character limit for this model
+                    </p>
+                  )}
                 </div>
 
                 {/* Model Selection and Generation Count */}
@@ -840,7 +883,8 @@ export default function WorkspaceDetailPage() {
                   disabled={
                     isGenerating ||
                     (!templatePrompt && !customPrompt) ||
-                    !currentSceneId
+                    !currentSceneId ||
+                    promptLimit.isOver
                   }
                   className="w-full"
                   size="lg"

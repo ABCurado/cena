@@ -39,7 +39,7 @@ import {
   Sparkles,
   VideoIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 export default function Home() {
   const [prompt, setPrompt] = useState("");
@@ -106,11 +106,31 @@ export default function Home() {
     }
   }, []); // Run only on mount
 
+  // Compute prompt length and model limit
+  const promptLimit = useMemo(() => {
+    const config = AVAILABLE_MODELS.find((m) => m.id === selectedModel);
+    const maxLength = config?.maxPromptLength;
+    return {
+      length: prompt.trim().length,
+      maxLength,
+      isOver: maxLength != null && prompt.trim().length > maxLength,
+    };
+  }, [prompt, selectedModel]);
+
   const handleGenerate = async () => {
     if (!prompt.trim()) {
       toast({
         title: "Error",
         description: "Please enter a video prompt",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (promptLimit.isOver) {
+      toast({
+        title: "Prompt too long",
+        description: `${promptLimit.length} / ${promptLimit.maxLength} characters. Please shorten your prompt.`,
         variant: "destructive",
       });
       return;
@@ -437,9 +457,31 @@ export default function Home() {
                     placeholder="A cinematic cityscape at golden hour, with neon lights reflecting on wet streets..."
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
-                    className="min-h-[120px] resize-none"
+                    className={`min-h-[120px] resize-none ${
+                      promptLimit.isOver ? "border-destructive focus-visible:ring-destructive" : ""
+                    }`}
                     disabled={isSubmitting}
                   />
+                  <div className="flex items-center justify-between">
+                    {promptLimit.isOver && (
+                      <p className="text-xs text-destructive">
+                        Prompt exceeds {promptLimit.maxLength} character limit for this model
+                      </p>
+                    )}
+                    {promptLimit.maxLength != null && (
+                      <span
+                        className={`text-xs tabular-nums ml-auto ${
+                          promptLimit.isOver
+                            ? "text-destructive font-medium"
+                            : promptLimit.length > promptLimit.maxLength * 0.9
+                              ? "text-yellow-600 dark:text-yellow-400"
+                              : "text-muted-foreground"
+                        }`}
+                      >
+                        {promptLimit.length} / {promptLimit.maxLength}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </SignedIn>
               <SignedOut>
@@ -464,7 +506,7 @@ export default function Home() {
               <SignedIn>
                 <Button
                   onClick={handleGenerate}
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || promptLimit.isOver}
                   className="w-full h-12 text-base"
                   size="lg"
                 >
