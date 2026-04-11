@@ -159,6 +159,7 @@ export interface VideoGenerationResult {
   videoUrl: string;
   r2Key?: string;
   model: VideoModel;
+  cost?: number; // Actual cost in USD reported by Runware API
 }
 
 /**

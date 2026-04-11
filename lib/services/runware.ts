@@ -644,6 +644,7 @@ export async function generateRunwareVideo(
       videoUrl: r2Result.publicUrl,
       r2Key: r2Result.key,
       model: model,
+      cost: taskStatus.cost,
     };
   } catch (error) {
     console.error("Runware API error:", error);

@@ -4,7 +4,7 @@
  */
 
 import { generateRunwareVideo } from "../lib/services/runware";
-import { ImageInput, VideoModel } from "../lib/services/types";
+import { ImageInput, VideoModel, getModelConfig } from "../lib/services/types";
 
 /**
  * Classify an error message into a category for the generation_errors table
@@ -145,6 +145,7 @@ async function captureVideoGeneration(
     success: boolean;
     error?: string;
     videoUrl?: string;
+    cost?: number; // Actual cost from Runware API (USD)
   }
 ): Promise<void> {
   const apiKey = env.POSTHOG_API_KEY;
@@ -154,6 +155,10 @@ async function captureVideoGeneration(
   }
 
   const host = env.POSTHOG_HOST || "https://eu.i.posthog.com";
+
+  // Use actual Runware API cost, fall back to model config price estimate
+  const modelConfig = getModelConfig(opts.model as VideoModel);
+  const totalCost = opts.cost ?? modelConfig?.price;
 
   try {
     const resp = await fetch(`${host}/capture/`, {
@@ -175,6 +180,8 @@ async function captureVideoGeneration(
           $ai_error: opts.error,
           $ai_http_status: opts.success ? 200 : 500,
           $ai_trace_id: opts.traceId,
+          $ai_input_cost_usd: 0, // Video generation has no separate input cost
+          $ai_output_cost_usd: totalCost, // Full generation cost
           $ai_model_parameters: JSON.stringify({
             resolution: opts.resolution,
             duration: opts.duration,
@@ -418,6 +425,7 @@ async function processVideoTask(
       latencyMs: genLatencyMs,
       success: true,
       videoUrl: result.videoUrl,
+      cost: result.cost,
     });
 
     // Update task as completed
