@@ -2,7 +2,7 @@
 
 import { Card, CardContent } from "@/components/ui/card";
 import { VideoTagToggle } from "@/components/VideoTagToggle";
-import { getModelInfo, VideoModel, VideoRecord, VideoTag } from "@/lib/services/types";
+import { getModelConfig, VideoModel, VideoRecord, VideoTag } from "@/lib/services/types";
 import { Play, Trash2 } from "lucide-react";
 import Image from "next/image";
 import { useCallback, useRef, useState } from "react";
@@ -26,7 +26,7 @@ export function VideoCard({
   showDeleteButton = true,
   formatDate,
 }: VideoCardProps) {
-  const modelInfo = getModelInfo(video.model as VideoModel);
+  const modelInfo = getModelConfig(video.model as VideoModel);
   const isGood = (video.tagCounts?.selected || 0) > 0;
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);

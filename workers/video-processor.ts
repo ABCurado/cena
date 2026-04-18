@@ -366,7 +366,7 @@ async function processVideoTask(
     `[Queue Consumer] Model: ${model}, Resolution: ${resolution}, Duration: ${duration}s`
   );
 
-  let genStartTime = Date.now();
+  const genStartTime = Date.now();
 
   try {
     // Update status to 'processing'
@@ -396,7 +396,6 @@ async function processVideoTask(
       }
     }
 
-    const genStartTime = Date.now();
     const result = await generateRunwareVideo({
       prompt,
       model,

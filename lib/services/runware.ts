@@ -18,7 +18,6 @@ import {
   VideoGenerateOptions,
   VideoGenerationResult,
   getModelConfig,
-  isGoogleVeoModel,
 } from "./types";
 
 interface RunwareVideoRequest {

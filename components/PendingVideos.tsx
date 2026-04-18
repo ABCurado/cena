@@ -53,50 +53,19 @@ interface PendingVideoCardProps {
 }
 
 function PendingVideoCard({ task }: PendingVideoCardProps) {
-  // Log the full task object to see what data we're receiving
-  console.log(`📦 [Task ${task.id}] Received task:`, {
-    id: task.id,
-    created_at: task.created_at,
-    created_at_type: typeof task.created_at,
-    status: task.status,
-    prompt: task.prompt?.substring(0, 30),
-  });
-
-  // Use current time as state to force updates every second
   const [currentTime, setCurrentTime] = useState(Date.now());
 
-  // Update current time every second
   useEffect(() => {
-    console.log(
-      `🔧 [Task ${task.id}] Mounting timer. Created at: ${task.created_at}`
-    );
-
     const interval = setInterval(() => {
-      const now = Date.now();
-      console.log(`⏰ [Task ${task.id}] Timer tick at ${now}`);
-      setCurrentTime(now);
+      setCurrentTime(Date.now());
     }, 1000);
 
-    return () => {
-      console.log(`🗑️ [Task ${task.id}] Unmounting timer`);
-      clearInterval(interval);
-    };
-  }, [task.id, task.created_at]);
+    return () => clearInterval(interval);
+  }, [task.id]);
 
-  // Calculate elapsed time based on current time
-  const calculateElapsedTime = () => {
-    if (!task.created_at || typeof task.created_at !== "number") {
-      console.error(
-        `❌ [Task ${task.id}] Invalid created_at:`,
-        task.created_at
-      );
-      return 0;
-    }
-    const elapsed = Math.floor((currentTime - task.created_at) / 1000);
-    return elapsed >= 0 ? elapsed : 0;
-  };
-
-  const elapsedTime = calculateElapsedTime();
+  const elapsedTime = task.created_at && typeof task.created_at === "number"
+    ? Math.max(0, Math.floor((currentTime - task.created_at) / 1000))
+    : 0;
 
   // Format elapsed time as MM:SS
   const formatTime = (seconds: number): string => {
@@ -118,15 +87,6 @@ function PendingVideoCard({ task }: PendingVideoCardProps) {
   const fakeProgress = Math.min(
     90,
     Number.isFinite(elapsedTime) ? Math.floor((elapsedTime / 180) * 100) : 0
-  );
-
-  // Debug logging
-  console.log(
-    `📊 [Task ${
-      task.id
-    }] Rendering - CurrentTime: ${currentTime}, Elapsed: ${elapsedTime}s, Progress: ${fakeProgress}%, Display: ${formatTime(
-      elapsedTime
-    )}`
   );
 
   return (
