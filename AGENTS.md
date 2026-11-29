@@ -155,6 +155,25 @@ export async function POST(request: NextRequest) {
 - `RUNWARE_API_KEY` - Runware API authentication (provides access to all 17+ models)
 - `ANTHROPIC_API_KEY` - Anthropic API key for LLM features (e.g., "I'm feeling lucky" prompt generation)
 
+### Optional Variables
+
+- `PAID_PLAN_SLUGS` - Comma-separated Clerk Billing plan slugs that count as paid, used by the free generation limit. Bare slugs (`pro`) are checked against both `user:` and `org:` payer types; prefix explicitly to pin one. Defaults to `pro`.
+
+### Free Generation Limit
+
+Users who are not on a paid plan get a lifetime allowance of
+`FREE_GENERATION_LIMIT` (currently **1**) video generations, enforced in
+`lib/services/generation-limits.ts`.
+
+Key details when changing this:
+
+- **Source of truth is `video_tasks`**, not `video_history`. History also holds manually uploaded videos and its rows are deletable, which would refund the allowance. Tasks with `status = 'failed'` do not count, so a failed generation is retryable.
+- **The check gates on "is paid"**, never "is free". A `PAID_PLAN_SLUGS` value that does not match the Clerk dashboard therefore treats everyone as free instead of granting unlimited generations.
+- **`count` must be clamped, not just checked.** `/api/generate-video` accepts `count` up to 5, so the remaining allowance is folded into the same `Math.min` as the concurrent-task cap.
+- **The insert is atomic.** Free users insert via `INSERT_TASK_WITHIN_FREE_LIMIT_SQL`, which re-counts inside the statement, so concurrent requests cannot both spend the last free generation. Check `meta.changes` on the result.
+- **`/api/test-generate-video` is paid-only.** It generates synchronously and bills the provider without writing a `video_tasks` row, so leaving it open would bypass the cap entirely.
+- Exhausted free users get HTTP **402** with a message pointing at `/pricing`; both `app/page.tsx` and `app/workspaces/[id]/page.tsx` already surface `error` in a toast.
+
 ### Available Models via Runware
 
 Runware provides access to 19 video generation models through a single API:
