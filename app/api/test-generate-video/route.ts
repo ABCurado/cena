@@ -4,6 +4,10 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { generateRunwareVideo } from "@/lib/services/runware";
+import {
+  getConfiguredPaidPlanSlugs,
+  isPaidUser,
+} from "@/lib/services/generation-limits";
 
 const requestSchema = z.object({
   prompt: z.string().min(1, "Prompt is required"),
@@ -37,11 +41,24 @@ const requestSchema = z.object({
 export async function POST(request: NextRequest) {
   try {
     // Check authentication
-    const { userId } = await auth();
+    const { userId, has } = await auth();
     if (!userId) {
       return NextResponse.json(
         { success: false, error: "Unauthorized" },
         { status: 401 }
+      );
+    }
+
+    // This endpoint generates synchronously and bills the provider without
+    // recording a video_tasks row, so free users must not reach it: otherwise
+    // it is a way around the free generation allowance.
+    if (!isPaidUser(has, getConfiguredPaidPlanSlugs())) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "This test endpoint requires a paid plan.",
+        },
+        { status: 403 }
       );
     }
 

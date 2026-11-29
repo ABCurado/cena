@@ -242,7 +242,23 @@ CLERK_SECRET_KEY=sk_test_...
 
 # Runware API (provides access to all 20+ models)
 RUNWARE_API_KEY=your_runware_api_key
+
+# Optional: Clerk Billing plan slug(s) that count as paid, comma-separated.
+# Users without one of these plans are capped at 1 free generation.
+# Defaults to "pro" when unset.
+PAID_PLAN_SLUGS=pro
 ```
+
+### Generation Limits
+
+Users who are not on a paid plan get **1 free video generation** for their
+lifetime, counted from non-failed rows in `video_tasks`. Once it is spent,
+`/api/generate-video` returns HTTP 402 and points the user at `/pricing`.
+Failed generations do not consume the allowance.
+
+Which users count as paid is decided by `PAID_PLAN_SLUGS` (see above). The
+check is "is this user paid?", so a slug that does not match the Clerk
+dashboard treats everyone as free rather than granting unlimited generations.
 
 ### Production (Cloudflare Secrets)
 
@@ -253,6 +269,9 @@ npx wrangler secret put NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
 
 # Runware API (required)
 npx wrangler secret put RUNWARE_API_KEY
+
+# Optional: paid plan slug(s) for the free generation limit (defaults to "pro")
+npx wrangler secret put PAID_PLAN_SLUGS
 ```
 
 ### Bindings (Automatic)

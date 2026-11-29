@@ -1,4 +1,12 @@
 import { captureServerException } from "@/lib/posthog";
+import {
+  FREE_LIMIT_REACHED_MESSAGE,
+  FREE_GENERATION_LIMIT,
+  INSERT_TASK_WITHIN_FREE_LIMIT_SQL,
+  getConfiguredPaidPlanSlugs,
+  getRemainingFreeGenerations,
+  isPaidUser,
+} from "@/lib/services/generation-limits";
 import { ImagePurpose, VideoModel } from "@/lib/services/types";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
@@ -35,7 +43,7 @@ export async function POST(request: NextRequest) {
 
   try {
     // Check authentication
-    const { userId } = await auth();
+    const { userId, has } = await auth();
     authedUserId = userId;
     if (!userId) {
       return NextResponse.json(
@@ -102,6 +110,22 @@ export async function POST(request: NextRequest) {
       throw new Error("Video queue not configured");
     }
 
+    // Free-tier cap: users without a paid plan get a lifetime allowance of
+    // FREE_GENERATION_LIMIT generations. Paid users are unlimited.
+    const isPaid = isPaidUser(has, getConfiguredPaidPlanSlugs(env));
+    const freeRemaining = await getRemainingFreeGenerations(db, userId, isPaid);
+
+    if (freeRemaining <= 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: FREE_LIMIT_REACHED_MESSAGE,
+          limitReached: true,
+        },
+        { status: 402 }
+      );
+    }
+
     // Check concurrent task limit (max 10 per user)
     const activeTasksResult = await db
       .prepare(
@@ -126,9 +150,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Determine how many tasks to create (may be less than requested if limit would be exceeded)
-    const tasksToCreate = Math.min(count, maxAllowed);
-    const partialSuccess = tasksToCreate < count;
+    // Determine how many tasks to create (may be less than requested if the
+    // concurrent limit or the free allowance would be exceeded)
+    const tasksToCreate = Math.min(count, maxAllowed, freeRemaining);
+    const limitedByFreeTier = freeRemaining < Math.min(count, maxAllowed);
 
     // Fetch R2 keys for selected images with purposes (if any)
     let imageInputsWithR2Keys: Array<{ r2Key: string; purpose: ImagePurpose }> =
@@ -189,10 +214,28 @@ export async function POST(request: NextRequest) {
       // Generate unique task ID for each generation
       const taskId = crypto.randomUUID();
 
-      // Create task record immediately
-      await db
-        .prepare(
-          `INSERT INTO video_tasks (
+      // Create task record immediately.
+      //
+      // Free users insert through a statement that re-checks their allowance,
+      // so two concurrent requests cannot both spend the last free generation.
+      const taskBindings = [
+        taskId,
+        userId,
+        prompt,
+        model,
+        resolution || "1080p",
+        duration || 5,
+        workspace_id || null,
+        scene_id || null,
+        imageInputsWithR2Keys.length,
+        now,
+        now,
+      ] as const;
+
+      if (isPaid) {
+        await db
+          .prepare(
+            `INSERT INTO video_tasks (
           id,
           user_id,
           prompt,
@@ -206,21 +249,22 @@ export async function POST(request: NextRequest) {
           created_at,
           updated_at
         ) VALUES (?, ?, ?, ?, ?, ?, "pending", ?, ?, ?, ?, ?)`
-        )
-        .bind(
-          taskId,
-          userId,
-          prompt,
-          model,
-          resolution || "1080p",
-          duration || 5,
-          workspace_id || null,
-          scene_id || null,
-          imageInputsWithR2Keys.length,
-          now,
-          now
-        )
-        .run();
+          )
+          .bind(...taskBindings)
+          .run();
+      } else {
+        const guarded = await db
+          .prepare(INSERT_TASK_WITHIN_FREE_LIMIT_SQL)
+          .bind(...taskBindings, userId, FREE_GENERATION_LIMIT)
+          .run();
+
+        if (!guarded.meta?.changes) {
+          console.log(
+            `Free generation limit reached for user ${userId} while queueing; stopping at ${taskIds.length} task(s)`
+          );
+          break;
+        }
+      }
 
       console.log(`Task ${taskId} created with status: pending (${i + 1}/${tasksToCreate})`);
 
@@ -246,17 +290,34 @@ export async function POST(request: NextRequest) {
       taskIds.push(taskId);
     }
 
+    // A free user who lost the race for their last generation gets no tasks
+    if (taskIds.length === 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: FREE_LIMIT_REACHED_MESSAGE,
+          limitReached: true,
+        },
+        { status: 402 }
+      );
+    }
+
+    const createdCount = taskIds.length;
+    const partialSuccess = createdCount < count;
+
     // Return immediately with task IDs
     return NextResponse.json({
       success: true,
       taskIds,
-      count: tasksToCreate,
+      count: createdCount,
       requestedCount: count,
       partialSuccess,
       status: "pending",
       message: partialSuccess
-        ? `Created ${tasksToCreate} of ${count} requested video generation(s) due to concurrent limit.`
-        : `Created ${tasksToCreate} video generation(s).`,
+        ? limitedByFreeTier
+          ? `Created ${createdCount} of ${count} requested video generation(s). You have reached your free generation limit \u2014 visit /pricing to generate more.`
+          : `Created ${createdCount} of ${count} requested video generation(s) due to concurrent limit.`
+        : `Created ${createdCount} video generation(s).`,
     });
   } catch (error) {
     console.error("Error creating video task:", error);
